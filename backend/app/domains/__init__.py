@@ -1,0 +1,1 @@
+# 领域包：goose/ + student/，M2+M3 共建;换领域只改这里不动 core

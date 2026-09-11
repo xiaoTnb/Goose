@@ -1,0 +1,7 @@
+# 黄金题库 v0 模板 — 归属 M6。类型: direct/colloquial/absent/multi-turn
+# M6 D1 填满 20 道：直球5 / 大白话5 / 库里没有5 / 多轮追问5
+- id: 1
+  type: direct
+  question: "示例：小鹅出壳后怎么预防小鹅瘟？"
+  expect_answer_contains: ["免疫", "接种"]   # 答案里应出现的关键词
+  expect_source: "小鹅瘟"                   # 应引用的章节

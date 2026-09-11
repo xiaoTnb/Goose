@@ -1,0 +1,1 @@
+# 数据库表：管理线建 User/Session/Document；问答线建 Message

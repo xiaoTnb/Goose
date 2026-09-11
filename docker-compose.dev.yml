@@ -1,0 +1,26 @@
+# geoAgent 本地开发 · 仅跑 MySQL（部署留给 v2）
+# 用法：docker compose -f docker-compose.dev.yml up -d
+services:
+  mysql:
+    image: mysql:8
+    container_name: geoagent-mysql
+    restart: unless-stopped
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-geoagent_dev}
+      MYSQL_DATABASE: geoagent
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - geoagent_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pgeoagent_dev"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  geoagent_mysql_data:

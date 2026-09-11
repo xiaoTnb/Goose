@@ -1,0 +1,29 @@
+# 学生事务领域配置占位 — M2 做可插拔时补。换领域＝新建此目录，不改 core。
+# 参考 goose/config.yaml 填同名字段即可。
+
+name: student
+collection: student_kb
+
+data_file: data/student_knowledge.md
+
+chunk:
+  max_chars: 600
+  overlap: 80
+
+retrieve:
+  top_k: 8
+  status: approved
+
+judge:
+  relevance_threshold: 0.7
+  coverage_threshold: 0.6
+  max_rewrites: 3
+  model: qwen-flash
+
+generate:
+  model: qwen3.5-plus
+
+prompts:
+  judge: "你是资料质检员…"
+  rewrite: "你是检索改写助手…"
+  generate: "你是问答助手…"
