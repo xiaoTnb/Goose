@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M2 文档管线 · 教学手册</title>
+<style>
+  :root{
+    --bg:#f6f8fb; --card:#ffffff; --ink:#1f2733; --muted:#6b7686;
+    --line:#e3e8f0; --brand:#2563eb; --brand-soft:#eaf1ff;
+    --goose:#0e9f6e; --goose-soft:#e7f8f0;
+    --warn:#b45309; --warn-soft:#fdf3e7;
+    --code-bg:#0f172a; --code-ink:#e2e8f0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.7 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:920px;margin:0 auto;padding:32px 24px 80px;}
+  h1{font-size:28px;margin:0 0 4px;}
+  h2{font-size:21px;margin:42px 0 12px;padding-top:8px;border-top:1px solid var(--line);}
+  h3{font-size:17px;margin:22px 0 8px;}
+  p{margin:10px 0;}
+  .sub{color:var(--muted);margin:0 0 8px;font-size:14px;}
+  .lead{font-size:16px;color:var(--muted);background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:8px;padding:12px 16px;margin:18px 0;}
+  /* ===== 右侧目录 ===== */
+  .toc{position:fixed;top:24px;right:20px;width:200px;font-size:13px;z-index:10;}
+  .toc h4{font-size:12px;letter-spacing:1px;color:var(--muted);margin:0 0 8px;text-transform:uppercase;}
+  .toc a{display:block;color:var(--muted);text-decoration:none;padding:4px 8px;border-radius:6px;margin:2px 0;}
+  .toc a:hover,.toc a.on{color:var(--brand);background:var(--brand-soft);}
+  .toc .t2{padding-left:20px;}
+  @media(max-width:1180px){.toc{display:none}}
+  /* ===== 流程图 ===== */
+  .flow{display:flex;flex-direction:column;gap:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0;}
+  .node{border:2px solid var(--brand);background:var(--brand-soft);border-radius:10px;padding:10px 14px;text-align:center;font-weight:600;}
+  .node.dark{background:var(--goose-soft);border-color:var(--goose);color:#065f46;}
+  .node.warn{background:var(--warn-soft);border-color:var(--warn);}
+  .node small{display:block;font-weight:400;color:var(--muted);font-size:12px;}
+  .arrow{align-self:center;color:var(--muted);font-size:20px;line-height:1;margin:2px 0;}
+  /* ===== 卡片/表格 ===== */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:16px 0;}
+  table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:14px;}
+  th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top;}
+  th{background:#f1f5fa;font-weight:600;}
+  tr:last-child td{border-bottom:none;}
+  code{background:#eef2f7;color:#0d47a1;padding:1px 6px;border-radius:5px;font:13px/1.6 "JetBrains Mono",Consolas,monospace;}
+  pre{background:var(--code-bg);color:var(--code-ink);padding:14px 16px;border-radius:10px;overflow:auto;font:13px/1.7 "JetBrains Mono",Consolas,monospace;}
+  pre code{background:none;color:inherit;padding:0;}
+  .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:20px;margin-right:6px;font-weight:600;}
+  .file{background:var(--goose-soft);color:#065f46;}
+  .con{background:var(--brand-soft);color:var(--brand);}
+  .badge{display:inline-block;font-size:12px;padding:2px 10px;border-radius:20px;background:var(--goose-soft);color:#065f46;font-weight:600;}
+  ul,ol{margin:8px 0;padding-left:22px;}
+  li{margin:5px 0;}
+  .foot{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;}
+</style>
+</head>
+<body>
+<div class="toc" id="toc">
+  <h4>本页目录</h4>
+  <a href="#intro">0. M2 是干嘛的</a>
+  <a href="#pipeline">1. 整条链路全景</a>
+  <a href="#parse">2. 解析 parser</a>
+  <a href="#chunk">3. 切块 chunker</a>
+  <a href="#ingest">4. 入库 pipeline</a>
+  <a href="#ids">5. doc_id / chunk_id / status</a>
+  <a href="#retrieve">6. 检索 retrieve</a>
+  <a href="#llama">7. 为什么不用 llama_index</a>
+  <a href="#todo">8. 后续待办</a>
+  <a href="#verify">9. 怎么自己验证</a>
+</div>
+
+<div class="wrap">
+
+<h1>M2 · 文档管线（Document Pipeline）教学手册</h1>
+<p class="sub">给团队小伙伴的内部教程 · 归属：M2 · 代码位置：<code>backend/app/ingest/</code> · 含为什么不用 llama_index</p>
+
+<div class="lead">
+一句话：<b>把一份原始文件（md/docx/pdf），拆成适合检索的小块，变成"向量"存进数据库</b>，让问答引擎能"找到"并"回答"。这就是 RAG（检索增强生成）的第一半。
+</div>
+
+<h2 id="intro">0. M2 到底在做什么</h2>
+<p>一个知识库问答系统，得先有"知识"。知识从哪来？是你上传的资料文件。但是<b>大模型没法直接读一个 .pdf 文件</b>，它只认文本。</p>
+<p>所以 M2 负责这条"从文件到知识"的加工流水线：</p>
+<div class="flow">
+  <div class="node">📄 原始文件 <small>md / docx / pdf</small></div>
+  <div class="arrow">▼</div>
+  <div class="node">① 解析 → 纯文本 <small>parser.py</small></div>
+  <div class="arrow">▼</div>
+  <div class="node">② 切块 → 小块 <small>chunker.py</small></div>
+  <div class="arrow">▼</div>
+  <div class="node dark">③ 向量化 → 数字数组 <small>_embed()</small></div>
+  <div class="arrow">▼</div>
+  <div class="node dark">④ 入库 ChromaDB <small>pipeline.py</small></div>
+</div>
+
+<h2 id="pipeline">1. 整条链路全景</h2>
+<p>这四步，背后是两个概念你要先分清：</p>
+<ul>
+  <li><b>入库端（M2 做完）</b>：文件 → 小块 → 向量 → 存进向量库。</li>
+  <li><b>检索端（M3 引擎，M2 先搭了个雏形）</b>：你的问题 → 也变成向量 → 去库里找"意思最接近"的几块 → 交给大模型回答。</li>
+</ul>
+<div class="flow">
+  <div class="node">🔍 用户问题"鹅吃什么"</div>
+  <div class="arrow">▼ 问题也向量化</div>
+  <div class="node dark">在 goose_kb 里算余弦相似度，取 top_k 块</div>
+  <div class="arrow">▼</div>
+  <div class="node">📚 把命中的块塞进提示词 → 大模型回答</div>
+</div>
+<p><b>圆圈的英文对照</b>（团队对得上就行）：解析 parse、切块 chunk、向量化 embed、入库 ingest（进入库）、检索 retrieve。</p>
+
+<h2 id="parse">2. 解析 parser.py — 各种文件 → 一段纯文本</h2>
+<p>入口只有一个函数：<code>parse_to_text(file_path) → str</code>。按<b>文件后缀</b>选解析器：</p>
+<table>
+  <tr><th>后缀</th><th>怎么读</th><th>需要的库</th></tr>
+  <tr><td><code>.md / .txt</code></td><td>纯文本直接读</td><td>无</td></tr>
+  <tr><td><code>.docx</code></td><td><code>python-docx</code> 取所有段落</td><td>doc 分组</td></tr>
+  <tr><td><code>.pdf</code></td><td>逐页提字；扫描件走 OCR</td><td>pypdf + pymupdf</td></tr>
+</table>
+<h3>PDF：数字版 vs 扫描件</h3>
+<p>PDF 有两类，处理方式不同：</p>
+<ul>
+  <li><b>数字 PDF</b>（有文字层，可以选中复制）→ <code>pypdf</code> 直接提取文字，快。</li>
+  <li><b>扫描件</b>（整页是图，没有文字）→ 把页面渲染成图片，交给视觉大模型 <code>qwen-vl</code> OCR 认字，慢但能读。</li>
+</ul>
+<h3>⭐ 怎么判断是不是扫描件？—— 一个值得讲的聪明点</h3>
+<p>最笨的判断是"这一页能提取的字数 &lt; 20 就算扫描件"。但这里有坑：</p>
+<div class="card">
+<b>坑：图文并茂的数字 PDF。</b>一页里图很多、文字很少，能提取的字数自然 &lt; 20 —— 会被<b>误判成扫描件</b>，白白跑去 OCR（慢、费钱、认字还可能更差）。
+</div>
+<p>所以我们用了<b>双特征</b>一起判断（见 <code>_is_likely_scanned</code>）：</p>
+<pre><code>是扫描件 = 「可提取字数 &lt; 20」 且 「整页被一张 ≥85% 满幅图占据」</code></pre>
+<p>数字 PDF 的插图通常只占局部，盖不满整页，就不会被误判。只有"整页就是一张图"才可能是真扫描件。</p>
+<p>⚠️ 该判断是启发式，不是百分百准 —— 已知代价：图片多且满幅的数字页仍可能走 OCR。这是可接受取舍。</p>
+
+<h2 id="chunk">3. 切块 chunker.py — 纯文本 → 一块一块</h2>
+<p>为什么要切块？一份文档可能上万字，直接整篇塞给模型：<b>太长超上下文、检索时定位不精准、小问题被大文档淹没</b>。所以切成 600 字左右的小块，每块都是独立可检索的。</p>
+<p>规则（都在 <code>chunk_text</code>）：</p>
+<ul>
+  <li><b>标题分节</b>：遇到 <code># 标题</code> 就换一节，一个标题下的内容尽量合成一块。标题按<b>行</b>判断（<code>#</code> 开头），不按段落 —— 否则标题后紧跟的正文会被并进标题丢块（踩过的 bug）。</li>
+  <li><b>贪心聚合</b>：段落一块块往"当前输出块"累积，装得下就装，装到 <code>600</code> 字就封一块。</li>
+  <li><b>超长段切开</b>：一段本身超过 600 字，就在句子边界（。！？ 优先）附近砍一刀，别从词中间硬切。这里有个实习生常踩的点：<b>分节器优先级高于"靠近 600 字"</b> —— 取到了哪个分隔符就从哪断，不贪。</li>
+  <li><b>重叠 overlap</b>：断开的两块，下一块的开头带上上一块末尾的 80 个字。这样一句话正好被切在两块的缝上时，两头都保得住语义，检索不会丢这个意思。</li>
+</ul>
+<div class="card">
+<b>一句话记切块</b>：一个标题一节，装到 600 就封，超长了在句号处开一刀，缝上留 80 字重叠。
+</div>
+
+<h2 id="ingest">4. 入库 pipeline.py — 切好的块 + 向量 → 存进库</h2>
+<p>切好的块，还不能直接存 —— <b>先要把每块变成"向量"</b>（一串数字，千把维），因为检索比的是"意思远近"，数字才好算。向量化用的模型是 DashScope 的 <code>text-embedding-v3</code>。<b>一次把整批块一起送进去，别在循环里一个一个调</b>（烧钱还慢）。</p>
+<p>存的"库"叫 <b>ChromaDB</b>，是本地文件库（数据落在 <code>data/vector/chroma.sqlite3</code>），不用单独起服务，像 SQLite 之于 MySQL。每个领域一个集合：<code>goose_kb</code>。存进库时每块带着元数据：</p>
+<pre><code>{
+  "title": "所属章节标题",
+  "doc_id": "来源文档id",      # 这份文件是谁
+  "source": "原文件名",
+  "ocr_used": false,           # 这页走过 OCR 吗（暂固定 false）
+  "status": "pending",         # 审核状态：还没通过
+  "created_at": "ISO 时间"
+}</code></pre>
+
+<h2 id="ids">5. 三个"身份证"，别搞混</h2>
+<table>
+  <tr><th>名字</th><th>粒度</th><th>作用</th><th>例子</th></tr>
+  <tr><td><code>doc_id</code></td><td>一份文档</td><td><b>文件的身份证</b>：一份文件一个。管文档级的事（审核、列表）</td><td><code>uuid</code></td></tr>
+  <tr><td><code>chunk_id</code></td><td>一个块</td><td><b>碎片的身份证</b>：一份文档切成 N 块就有 N 个。存在库里每一行</td><td><code>md5(doc_id + 内容)</code></td></tr>
+  <tr><td><code>status</code></td><td>审核开关</td><td><code>pending</code>待审 / <code>approved</code>通过 / <code>rejected</code>拒绝</td><td>—</td></tr>
+</table>
+<h3>创作块 id 时的设计权衡</h3>
+<p><code>chunk_id</code> 现在是 <code>md5(doc_id + 内容)</code>，把文档身份掺了进去。为什么不是更简单的 <code>md5(内容)</code>？</p>
+<ul>
+  <li>若只用内容 md5：两份不同文档里出现<b>完全相同的一段话</b>（比如引自同一段法规），它们在库里的物理行是<b>同一行</b>，审核 A 会把那行 state 改了，B 也连带变 —— <b>状态被串改</b>。</li>
+  <li>掺入 doc_id：每份文档的块唯一，A、B 互不污染（跨文档状态隔离）。</li>
+  <li><b>代价</b>：不同文档含相同文本会各存一份，放弃"跨文档去重 / 重传自动覆盖"。这是取舍，团队已确认选"隔离优先"。</li>
+</ul>
+<h3>⭐ status 门禁 —— 入口 pending，出口 approved</h3>
+<p>这是个漂亮的成对设计：</p>
+<table>
+  <tr><th>谁看</th><th>默认 status</th><th>为什么</th></tr>
+  <tr><td>入库时（你写的）</td><td><code>pending</code></td><td>刚上传，<b>还没人审</b>，先搁着</td></tr>
+  <tr><td>管理线列表</td><td>可查 <code>pending</code></td><td>管理员去看到待审的，点"通过/拒绝"</td></tr>
+  <tr><td><b>问答引擎检索</b></td><td><b>永远 <code>approved</code></b></td><td>对外只答"审核过的知识"，<b>pending/rejected 对用户不可见</b></td></tr>
+</table>
+<p>一个字段，两个视图各取所需：正门是审核门禁在数据层的体现。审核函数 <code>review_document</code> 把一份文档<b>所有块</b>的 status 一起改，改完列表和检索自动跟随（因为都读同一个 metadata）。</p>
+
+<h2 id="retrieve">6. 检索 retrieve() — 怎么把"问题的意思"和库里的块对上</h2>
+<p>入口：<code>retrieve(query, domain, top_k, status="approved") -&gt; list</code>。步骤：</p>
+<ol>
+  <li>把<b>问题也向量化</b>（和入库用同一个 embedding 模型，保证可比较）。</li>
+  <li>在库里对每块算<b>余弦相似度</b>（Chroma 底层存的就是余弦距离）。</li>
+  <li>取距离最近（最相似）的 <code>top_k</code> 块，按相似度降序返回，每块带 <code>{title, source, text, score}</code>。</li>
+  <li><code>score = 1 - 余弦距离</code>，越高越相关，约在 [0,1]。</li>
+  <li>自带 <code>where status=approved</code> —— pending/rejected 根本搜不到。</li>
+</ol>
+<p>实战里问"鹅平时吃什么"，命中的最靠前就是「鹅的饲养」块 —— 哪怕那块里没有"吃什么"三个字，这就是向量检索（语义近，不只是关键字同）。</p>
+
+<h2 id="llama">7. 为什么这个项目不用 llama_index？</h2>
+<div class="card">
+<b>先给结论：不是不能用，是"不用更合适"。</b>llama_index 是个把"读文档→切块→向量化→存库→召回→生成"整条 RAG 流水线<b>封装成高级 API</b> 的框架（几行代码跑通标准 RAG），它已装进依赖（llm 分组第 21 行），但服务里没有任何一个 import —— 它躺着没醒。
+</div>
+<p>我们的需求恰好是"反框架抽象"的定制场景，几个关键点在原生 ChromaDB 里是两三行直白代码，丢进 llama_index 反而麻烦：</p>
+<table>
+  <tr><th>需求点</th><th>我们的做法（原生）</th><th>若用 llama_index</th></tr>
+  <tr><td>块 id 掺 doc_id + 内容</td><td>自己一行 <code>md5()</code> 手写</td><td>要找文档才知道怎么自定义 Node id</td></tr>
+  <tr><td>元数据带 title/doc_id/status</td><td>塞 metadata 即可</td><td>要绕它的内部节点结构</td></tr>
+  <tr><td><b>检索永远过滤 status=approved</b></td><td><code>where={"status": "approved"}</code></td><td>要翻自定义 filter 的 API</td></tr>
+  <tr><td>审核改状态联动</td><td><code>col.update(metadatas=...)</code></td><td>它不关心你的业务状态机，反而贴不上</td></tr>
+</table>
+<p>一句话类比：<b>llama_index 像"把 SQL 藏起来的 ORM + 全套脚手架"</b> —— 做标准 RAG 开发快；但要精细控制 id、过滤、业务状态时，它爱碍事。我们的 RAG 链路短、定制多、还想自己掌握每一环，原生 ChromaDB + 直接调 DashScope 足够，还能少学一层抽象。<b>将来若要做自动合并、句窗、路由器检索这些高级策略，或想用它的评测框架，再考虑接。</b></p>
+
+<h2 id="todo">8. 后续待办（诚实交代）</h2>
+<table>
+  <tr><th>项</th><th>状态</th><th>说明</th></tr>
+  <tr><td>vec <code>ocr_used</code> 真实反映</td><td>待导通</td><td>现在 hardcode <code>false</code>；要由 parser 把"这文档是否走了 OCR"的信号传上来</td></tr>
+  <tr><td><code>retrieve</code> 归属</td><td>M3</td><td>目前在 core/，M2 先搭了能用雏形，正式归 M3 加固（top_k 阈值/重排等）</td></tr>
+  <tr><td>接进 M4 上传接口</td><td>待 M4</td><td><code>ingest_document</code> 已就绪，M4 用 BackgroundTasks 包它即可</td></tr>
+  <tr><td>新增领域</td><td>可后补</td><td>student 版只需建 <code>domains/student/config.yaml</code> + 放文件，代码不改</td></tr>
+</table>
+
+<h2 id="verify">9. 怎么自己验证「M2 做完了」</h2>
+<ol>
+  <li><b>跑单测</b>：<code>uv run pytest tests/ -q</code> → 期望 <b>11 passed</b>（chunker/parser/pipeline）。</li>
+  <li><b>跑验收脚本</b>（真向量化，耗 2 次 DashScope 额度）：
+<pre><code>cd backend
+uv run python tests/acceptance.py
+# 全部 ✓ — M2 验收通过</code></pre>
+  </li>
+  <li><b>亲手"驾驶"它</b>：在 <code>goose_knowledge.md</code> 末尾加个 <code># 鹅的繁殖</code> 小节，重跑验收脚本，块数 3→4 —— 一改文件、整条链就跟着变，这就是"懂了"的证据。</li>
+</ol>
+
+<div class="foot">
+本文档配合 <code>docs/contracts/CONTRACT.md</code> §3.1 / §5 阅读。契约已同步 M2 的 chunk_id 与扫描件判定实现。
+</div>
+</div>
+
+<script>
+  // 简单滚动高亮目录
+  const links=[...document.querySelectorAll('.toc a')];
+  const secs=links.map(a=>document.querySelector(a.getAttribute('href')));
+  window.addEventListener('scroll',()=>{
+    let cur=0;
+    secs.forEach((s,i)=>{ if(s&&s.getBoundingClientRect().top<120) cur=i; });
+    links.forEach((a,i)=>a.classList.toggle('on',i===cur));
+  },{passive:true});
+</script>
+</body>
+</html>

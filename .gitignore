@@ -15,6 +15,7 @@ dist/
 
 # ===== 向量库 / 上传产物 =====
 **/chroma_data/
+backend/data/
 data/uploads/*.pdf
 data/uploads/*.docx
 
