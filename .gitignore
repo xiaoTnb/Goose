@@ -15,9 +15,10 @@ dist/
 
 # ===== 向量库 / 上传产物 =====
 **/chroma_data/
-backend/data/
-data/uploads/*.pdf
-data/uploads/*.docx
+backend/store/
+store/
+backend/uploads/
+uploads/
 
 # ===== IDE / OS =====
 .idea/

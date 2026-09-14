@@ -4,7 +4,7 @@
 name: goose
 collection: goose_kb
 
-data_file: data/goose_knowledge.md   # 相对本文件所在目录
+data_file: knowledge/goose_knowledge.md   # 相对本文件所在目录
 
 chunk:
   max_chars: 600

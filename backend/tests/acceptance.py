@@ -30,7 +30,7 @@ from app.ingest.pipeline import (  # noqa: E402
     review_document,
 )
 
-SRC = _BACKEND / "app" / "domains" / "goose" / "data" / "goose_knowledge.md"
+SRC = _BACKEND / "app" / "domains" / "goose" / "knowledge" / "goose_knowledge.md"
 _failures = 0
 
 
@@ -54,7 +54,10 @@ def require(cond: bool, name: str, actual, expected):
 
 print("== [0] 清场 ==")
 client = _client()
-client.delete_collection("goose_kb")  # 从空库开始，杜绝残留干扰
+try:
+    client.delete_collection("goose_kb")  # 从空库开始，杜绝残留干扰
+except Exception:
+    pass  # 集合不存在也一样是"空场"，幂等可重跑
 col = _collection("goose", client)
 check("[0] 起点块数", col.count(), 0)
 

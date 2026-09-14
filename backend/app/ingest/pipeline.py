@@ -1,7 +1,7 @@
 """资料加工流水线 — 归属 M2。交付给 M4 的四个函数在这。
 
 链路：parser 解析 → chunker 切块 → 向量化 → upsert 进 ChromaDB({domain}_kb)。
-M2 只碰 ChromaDB（本地文件持久化到 data/vector/），MySQL 的 Document 登记簿
+M2 只碰 ChromaDB（本地文件持久化到 store/），MySQL 的 Document 登记簿
 由 M4 建；文档元数据（含 status 审核开关）存在块 metadata 里，由本模块读写。
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from app.domains.config import load_domain
 from app.ingest import chunker, parser
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
-_VECTOR_DIR = _PROJECT_ROOT / "data" / "vector"   # ChromaDB 本地持久化目录
+_VECTOR_DIR = _PROJECT_ROOT / "store"             # ChromaDB 本地持久化目录
 
 EMBED_MODEL = "text-embedding-v3"                 # DashScope 文本向量模型
 

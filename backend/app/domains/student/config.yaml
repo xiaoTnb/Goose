@@ -4,7 +4,7 @@
 name: student
 collection: student_kb
 
-data_file: data/student_knowledge.md
+data_file: knowledge/student_knowledge.md
 
 chunk:
   max_chars: 600

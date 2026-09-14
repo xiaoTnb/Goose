@@ -8,36 +8,40 @@
   :root{
     --bg:#f6f8fb; --card:#ffffff; --ink:#1f2733; --muted:#6b7686;
     --line:#e3e8f0; --brand:#2563eb; --brand-soft:#eaf1ff;
-    --goose:#0e9f6e; --goose-soft:#e7f8f0;
+    --goose:#0e9f6e; --goose-soft:#e7f8f0; --goose-ink:#065f46;
     --warn:#b45309; --warn-soft:#fdf3e7;
     --code-bg:#0f172a; --code-ink:#e2e8f0;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);
        font:15px/1.7 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
-  .wrap{max-width:920px;margin:0 auto;padding:32px 24px 80px;}
+  .wrap{max-width:940px;margin:0 auto;padding:32px 24px 80px;}
   h1{font-size:28px;margin:0 0 4px;}
   h2{font-size:21px;margin:42px 0 12px;padding-top:8px;border-top:1px solid var(--line);}
   h3{font-size:17px;margin:22px 0 8px;}
   p{margin:10px 0;}
   .sub{color:var(--muted);margin:0 0 8px;font-size:14px;}
   .lead{font-size:16px;color:var(--muted);background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:8px;padding:12px 16px;margin:18px 0;}
-  /* ===== 右侧目录 ===== */
-  .toc{position:fixed;top:24px;right:20px;width:200px;font-size:13px;z-index:10;}
+  /* 右侧目录 */
+  .toc{position:fixed;top:24px;right:20px;width:205px;font-size:13px;z-index:10;}
   .toc h4{font-size:12px;letter-spacing:1px;color:var(--muted);margin:0 0 8px;text-transform:uppercase;}
   .toc a{display:block;color:var(--muted);text-decoration:none;padding:4px 8px;border-radius:6px;margin:2px 0;}
   .toc a:hover,.toc a.on{color:var(--brand);background:var(--brand-soft);}
   .toc .t2{padding-left:20px;}
-  @media(max-width:1180px){.toc{display:none}}
-  /* ===== 流程图 ===== */
+  @media(max-width:1220px){.toc{display:none}}
+  /* 流程图 */
   .flow{display:flex;flex-direction:column;gap:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0;}
-  .node{border:2px solid var(--brand);background:var(--brand-soft);border-radius:10px;padding:10px 14px;text-align:center;font-weight:600;}
-  .node.dark{background:var(--goose-soft);border-color:var(--goose);color:#065f46;}
+  .flow.horiz{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;}
+  .node{border:2px solid var(--brand);background:var(--brand-soft);border-radius:10px;padding:10px 16px;text-align:center;font-weight:600;}
+  .node.dark{background:var(--goose-soft);border-color:var(--goose);color:var(--goose-ink);}
   .node.warn{background:var(--warn-soft);border-color:var(--warn);}
   .node small{display:block;font-weight:400;color:var(--muted);font-size:12px;}
-  .arrow{align-self:center;color:var(--muted);font-size:20px;line-height:1;margin:2px 0;}
-  /* ===== 卡片/表格 ===== */
+  .arrow{align-self:center;color:var(--muted);font-size:20px;line-height:1;margin:1px 0;white-space:nowrap;}
+  .arrow.s{font-size:16px;margin:0 2px;}
+  /* 卡片/表格 */
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:16px 0;}
+  .card.tip{border-left:4px solid var(--goose);}
+  .card.warn{border-left:4px solid var(--warn);}
   table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:14px;}
   th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top;}
   th{background:#f1f5fa;font-weight:600;}
@@ -46,43 +50,47 @@
   pre{background:var(--code-bg);color:var(--code-ink);padding:14px 16px;border-radius:10px;overflow:auto;font:13px/1.7 "JetBrains Mono",Consolas,monospace;}
   pre code{background:none;color:inherit;padding:0;}
   .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:20px;margin-right:6px;font-weight:600;}
-  .file{background:var(--goose-soft);color:#065f46;}
+  .file{background:var(--goose-soft);color:var(--goose-ink);}
   .con{background:var(--brand-soft);color:var(--brand);}
-  .badge{display:inline-block;font-size:12px;padding:2px 10px;border-radius:20px;background:var(--goose-soft);color:#065f46;font-weight:600;}
   ul,ol{margin:8px 0;padding-left:22px;}
   li{margin:5px 0;}
   .foot{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;}
+  .ex{font-style:italic;color:var(--goose-ink);background:var(--goose-soft);border-radius:6px;padding:2px 8px;}
 </style>
 </head>
 <body>
 <div class="toc" id="toc">
   <h4>本页目录</h4>
-  <a href="#intro">0. M2 是干嘛的</a>
-  <a href="#pipeline">1. 整条链路全景</a>
-  <a href="#parse">2. 解析 parser</a>
-  <a href="#chunk">3. 切块 chunker</a>
-  <a href="#ingest">4. 入库 pipeline</a>
-  <a href="#ids">5. doc_id / chunk_id / status</a>
-  <a href="#retrieve">6. 检索 retrieve</a>
-  <a href="#llama">7. 为什么不用 llama_index</a>
-  <a href="#todo">8. 后续待办</a>
-  <a href="#verify">9. 怎么自己验证</a>
+  <a href="#intro">0. M2 在干嘛</a>
+  <a href="#fullflow">★ 全流程精细图</a>
+  <a href="#dirs">1. 目录结构速览</a>
+  <a href="#funcs">2. 核心函数一览</a>
+  <a href="#parse">3. 解析 parse</a>
+  <a href="#chunk">4. 切块 chunk</a>
+  <a href="#embed">5. 向量化 embed</a>
+  <a href="#ingest">6. 入库 pipeline</a>
+  <a href="#example">7. 一个完整例子走一遍</a>
+  <a href="#config">8. config.yaml 干什么</a>
+  <a href="#meta">9. 元数据三件套</a>
+  <a href="#llama">10. 为什么不用 llama_index</a>
+  <a href="#tuning">11. 后续调优点</a>
+  <a href="#verify">12. 怎么自己验证</a>
+  <a href="#env">环境怎么跑(PyCharm/uv)</a>
 </div>
 
 <div class="wrap">
 
 <h1>M2 · 文档管线（Document Pipeline）教学手册</h1>
-<p class="sub">给团队小伙伴的内部教程 · 归属：M2 · 代码位置：<code>backend/app/ingest/</code> · 含为什么不用 llama_index</p>
+<p class="sub">给团队小伙伴的内部教程 · 归属：M2 · 代码位置：<code>backend/app/ingest/</code> · 含为什么不用 llama_index 与后续调优</p>
 
 <div class="lead">
-一句话：<b>把一份原始文件（md/docx/pdf），拆成适合检索的小块，变成"向量"存进数据库</b>，让问答引擎能"找到"并"回答"。这就是 RAG（检索增强生成）的第一半。
+一句话：<b>M2 负责把一份原始文件（md / docx / pdf），经过「解析 → 切块 → 向量化 → 入库」变成能检索的知识</b>，供问答引擎（M3）"找到"并"回答"。这是 RAG（检索增强生成）的前半段。
 </div>
 
-<h2 id="intro">0. M2 到底在做什么</h2>
-<p>一个知识库问答系统，得先有"知识"。知识从哪来？是你上传的资料文件。但是<b>大模型没法直接读一个 .pdf 文件</b>，它只认文本。</p>
-<p>所以 M2 负责这条"从文件到知识"的加工流水线：</p>
+<h2 id="intro">0. M2 到底在干嘛</h2>
+<p>知识库问答系统，得先有"知识"，否则引擎无米下锅。但<b>大模型没法直接读 .pdf / .docx</b>，它只认文本。所以 M2 把"资料文件"加工成"引擎能吃的知识碎片"。</p>
 <div class="flow">
-  <div class="node">📄 原始文件 <small>md / docx / pdf</small></div>
+  <div class="node">📄 原始文件 <small>md / docx / pdf（含扫描件）</small></div>
   <div class="arrow">▼</div>
   <div class="node">① 解析 → 纯文本 <small>parser.py</small></div>
   <div class="arrow">▼</div>
@@ -90,132 +98,344 @@
   <div class="arrow">▼</div>
   <div class="node dark">③ 向量化 → 数字数组 <small>_embed()</small></div>
   <div class="arrow">▼</div>
-  <div class="node dark">④ 入库 ChromaDB <small>pipeline.py</small></div>
+  <div class="node dark">④ 入库 → ChromaDB <small>pipeline.py</small></div>
 </div>
+<p><b>演示阶段定位</b>：M4 的上传接口还没接，所以现在直接手动拿一个文件路径喂给 <code>ingest_document</code>。函数契约和将来完全一致——都是传一个文件路径，不关心文件从哪来。</p>
 
-<h2 id="pipeline">1. 整条链路全景</h2>
-<p>这四步，背后是两个概念你要先分清：</p>
-<ul>
-  <li><b>入库端（M2 做完）</b>：文件 → 小块 → 向量 → 存进向量库。</li>
-  <li><b>检索端（M3 引擎，M2 先搭了个雏形）</b>：你的问题 → 也变成向量 → 去库里找"意思最接近"的几块 → 交给大模型回答。</li>
-</ul>
+<h2 id="fullflow">★ 全流程精细图一览 — 先看这张，再往下看细节</h2>
+<p>把整件事画成一张"人、机器、数据"的流转图。你困惑最多的 <b>pending 何时打、谁审核、审查前后有什么不同</b>，全在这一张上。</p>
+
 <div class="flow">
-  <div class="node">🔍 用户问题"鹅吃什么"</div>
-  <div class="arrow">▼ 问题也向量化</div>
-  <div class="node dark">在 goose_kb 里算余弦相似度，取 top_k 块</div>
-  <div class="arrow">▼</div>
-  <div class="node">📚 把命中的块塞进提示词 → 大模型回答</div>
-</div>
-<p><b>圆圈的英文对照</b>（团队对得上就行）：解析 parse、切块 chunk、向量化 embed、入库 ingest（进入库）、检索 retrieve。</p>
+<svg viewBox="0 0 960 1560" width="100%" height="auto" role="img" aria-label="M2 文档管线全流程连线图" style="max-width:100%;">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7686"/>
+    </marker>
+    <style>
+      .t{font:600 13px/1.4 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;fill:#1f2733;text-anchor:middle;}
+      .s{font:11px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;fill:#5b6673;text-anchor:middle;}
+      .n{stroke-width:2;rx:8;filter:drop-shadow(0 1px 2px rgba(15,23,42,.06));}
+      .b{fill:#eaf1ff;stroke:#2563eb;}
+      .core{fill:#e7f8f0;stroke:#0e9f6e;}
+      .ok{fill:#e7f8f0;stroke:#0e9f6e;}
+      .warn{fill:#fdf3e7;stroke:#b45309;}
+      .src{fill:#fff;stroke:#c0c9d6;}
+      .ln{fill:none;stroke:#6b7686;stroke-width:1.6;marker-end:url(#arr);}
+      .sec{font:600 12px/1.4 "Microsoft YaHei",sans-serif;fill:#2563eb;letter-spacing:.5px;}
+    </style>
+  </defs>
 
-<h2 id="parse">2. 解析 parser.py — 各种文件 → 一段纯文本</h2>
-<p>入口只有一个函数：<code>parse_to_text(file_path) → str</code>。按<b>文件后缀</b>选解析器：</p>
+  <!-- ===== ① 知识来源 ===== -->
+  <rect class="n src" x="110" y="28" width="340" height="60"/>
+  <text class="t" x="280" y="52">📄 内置知识源 · domains/goose/knowledge/*.md</text>
+  <text class="s" x="280" y="71">现在：演示阶段直接喂这里</text>
+  <rect class="n src" x="510" y="28" width="340" height="60"/>
+  <text class="t" x="680" y="52">📤 上传文件 · backend/uploads/*.pdf</text>
+  <text class="s" x="680" y="71">将来 M4：前端上传的（流程不变）</text>
+
+  <text class="sec" x="52" y="120">M2 入库链</text>
+
+  <!-- ===== 入口 ===== -->
+  <rect class="n core" x="320" y="140" width="320" height="56"/>
+  <text class="t" x="480" y="164">ingest_document(file_path, domain="goose")</text>
+  <text class="s" x="480" y="184">🏁 入口：只吃一个文件路径，不关心文件从哪来</text>
+
+  <!-- ===== ① 解析 ===== -->
+  <rect class="n b" x="320" y="240" width="320" height="52"/>
+  <text class="t" x="480" y="264">① 解析  ▸ parse_to_text(file_path)</text>
+  <text class="s" x="480" y="282">按文件后缀分发给三个解析器</text>
+
+  <rect class="n b" x="90"  y="340" width="300" height="56"/>
+  <text class="t" x="240" y="364">.md / .txt</text>
+  <text class="s" x="240" y="383">_parse_md → read_text 直接读</text>
+  <rect class="n b" x="330" y="340" width="300" height="56"/>
+  <text class="t" x="480" y="364">.docx</text>
+  <text class="s" x="480" y="383">_parse_docx → python-docx 取段落</text>
+  <rect class="n b" x="570" y="340" width="300" height="56"/>
+  <text class="t" x="720" y="364">.pdf</text>
+  <text class="s" x="720" y="383">_parse_pdf → 逐页提字（可能含扫描件）</text>
+
+  <rect class="n b" x="560" y="430" width="320" height="56"/>
+  <text class="t" x="720" y="454">读页内结构 ▸ _is_likely_scanned(页)</text>
+  <text class="s" x="720" y="473">双特征判断：字数&lt;20 且 ≥85%满幅图</text>
+
+  <rect class="n ok" x="140" y="540" width="320" height="56"/>
+  <text class="t" x="300" y="564">数字文字页 ✅</text>
+  <text class="s" x="300" y="583">pypdf 直接提取文字（快）</text>
+  <rect class="n warn" x="560" y="540" width="320" height="56"/>
+  <text class="t" x="720" y="564">判为扫描件 ⚠</text>
+  <text class="s" x="720" y="583">走下去 OCR（慢但能读）</text>
+
+  <rect class="n b" x="560" y="630" width="320" height="48"/>
+  <text class="t" x="720" y="658">渲染成 PNG（pymupdf）</text>
+  <rect class="n warn" x="560" y="710" width="320" height="56"/>
+  <text class="t" x="720" y="734">_ocr_image(整页PNG)</text>
+  <text class="s" x="720" y="753">→ 发给 qwen-vl 认字 → 纯文本</text>
+
+  <!-- ===== ② 切块 ===== -->
+  <rect class="n core" x="320" y="820" width="320" height="56"/>
+  <text class="t" x="480" y="844">② 切块  ▸ chunk_text(text)</text>
+  <text class="s" x="480" y="863">标题分节 / 贪心聚合≤600 / 超长_split_long / 重叠80</text>
+
+  <!-- ===== 组装 id + 元数据 ===== -->
+  <rect class="n b" x="320" y="920" width="320" height="56"/>
+  <text class="t" x="480" y="944">组装 id + 元数据</text>
+  <text class="s" x="480" y="963">chunk_id = md5(doc_id+内容)｜meta带title/doc_id/source/ocr_used/status</text>
+
+  <!-- ===== ③ 向量化 ===== -->
+  <rect class="n core" x="320" y="1010" width="320" height="56"/>
+  <text class="t" x="480" y="1034">③ 向量化  ▸ _embed(docs)</text>
+  <text class="s" x="480" y="1053">整批判一次 DashScope text-embedding-v3（别循环调）</text>
+
+  <!-- ===== ④ 入库 ===== -->
+  <rect class="n core" x="300" y="1100" width="360" height="56"/>
+  <text class="t" x="480" y="1124">④ 入库  ▸ upsert → goose_kb（store/ 落盘）</text>
+  <text class="s" x="480" y="1143">get_or_create 集合；写 块+向量+元数据</text>
+  <rect class="n warn" x="680" y="1100" width="250" height="56"/>
+  <text class="t" x="805" y="1124">⚠ 此刻每块 status = pending</text>
+  <text class="s" x="805" y="1143">pending 就是在这刻打的，跟来源无关</text>
+
+  <!-- ===== ⑤ 审核 ===== -->
+  <rect class="n core" x="320" y="1200" width="320" height="56"/>
+  <text class="t" x="480" y="1224">⑤ 审核  ▸ review_document(doc_id, s)</text>
+  <text class="s" x="480" y="1243">👤 人工；按 doc_id 一把改整份的所有块</text>
+
+  <rect class="n ok" x="120" y="1300" width="320" height="56"/>
+  <text class="t" x="280" y="1324">→ approved：审核通过</text>
+  <text class="s" x="280" y="1343">引擎可检索到</text>
+  <rect class="n warn" x="520" y="1300" width="320" height="56"/>
+  <text class="t" x="680" y="1324">→ rejected：拒绝</text>
+  <text class="s" x="680" y="1343">永不可检索到</text>
+
+  <!-- ===== ⑥ 检索 ===== -->
+  <rect class="n core" x="320" y="1420" width="320" height="56"/>
+  <text class="t" x="480" y="1444">⑥ 检索  ▸ retrieve(query)</text>
+  <text class="s" x="480" y="1463">问题→_embed→余弦相似度→top_k（只查 approved）</text>
+  <rect class="n core" x="660" y="1420" width="260" height="56"/>
+  <text class="t" x="790" y="1444">🤖 大模型生成回答</text>
+  <text class="s" x="790" y="1463">top_k 块塞进提示词 → 出答案</text>
+
+  <!-- ===== 连线 ===== -->
+  <path class="ln" d="M280,88 C280,116 400,124 462,140"/>
+  <path class="ln" d="M680,88 C680,116 560,124 498,140"/>
+  <path class="ln" d="M480,196 L480,240"/>
+  <path class="ln" d="M430,292 C380,316 300,320 240,340"/>
+  <path class="ln" d="M480,292 L480,340"/>
+  <path class="ln" d="M530,292 C600,316 680,320 720,340"/>
+  <path class="ln" d="M720,396 L720,430"/>
+  <path class="ln" d="M640,486 C540,510 460,516 380,540"/>
+  <path class="ln" d="M720,486 L720,540"/>
+  <path class="ln" d="M720,596 L720,630"/>
+  <path class="ln" d="M720,678 L720,710"/>
+  <path class="ln" d="M700,766 C640,800 560,810 500,820"/>
+  <path class="ln" d="M300,396 C340,560 400,780 450,820"/>
+  <path class="ln" d="M480,396 C480,560 480,780 480,820"/>
+  <path class="ln" d="M480,876 L480,920"/>
+  <path class="ln" d="M480,976 L480,1010"/>
+  <path class="ln" d="M480,1066 L480,1100"/>
+  <path class="ln" d="M480,1156 L480,1200"/>
+  <path class="ln" d="M400,1256 C360,1280 320,1284 300,1300"/>
+  <path class="ln" d="M560,1256 C600,1280 640,1284 660,1300"/>
+  <path class="ln" d="M280,1356 C320,1390 400,1400 450,1420"/>
+  <path class="ln" d="M680,1356 C640,1390 560,1400 520,1420"/>
+  <path class="ln" d="M640,1448 L660,1448"/>
+</svg>
+</div>
+<div class="card tip"><b>怎么看这张图</b>：从上到下是数据流，绿色＝入库/检索主链，橘色＝审核门禁与 pending 节点，蓝色＝解析分支。追着竖线：<b>来源 → ingest → 解析(按后缀分支/PDF判扫描) → 切块 → 打pending → 入库 → 人工审核(approved/rejected) → 引擎只查approved → 大模型回答</b>。</div>
+
 <table>
-  <tr><th>后缀</th><th>怎么读</th><th>需要的库</th></tr>
+  <tr><th>时机</th><th>谁在做</th><th>发生了啥</th><th>status 变了吗</th></tr>
+  <tr><td>文件进来（②）</td><td>M2 的 ingest_document</td><td>解析→切块→向量化→写库</td><td rowspan="1"><b>打出 pending</b>（每块）</td></tr>
+  <tr><td>等待审核（④）</td><td>管理线 + 审查员（人）</td><td>在待审列表里挂着，空车不到</td><td>仍是 pending</td></tr>
+  <tr><td>人工审核（⑤）</td><td>管理线 + 审查员（人）</td><td>点"通过/拒绝"，review_document 一把改一整份</td><td>→ approved / rejected</td></tr>
+  <tr><td>被问答引擎搜索（⑥）</td><td>引擎 retrieve</td><td>只捞 approved 的块</td><td>不看 pending/rejected</td></tr>
+</table>
+
+<div class="card tip">
+<b>三个"谁"记牢：</b><br>
+• <b>pending 是谁打的</b> → <code>ingest_document</code>（入库那刻，机器自动）<br>
+• <b>审核是谁做的</b> → 人工调 <code>review_document</code>（人）<br>
+• <b>approved 给谁看</b> → 引擎 <code>retrieve</code>（只查 approved）
+</div>
+
+<h2 id="dirs">1. 目录结构速览 — 每个文件夹干什么</h2>
+<table>
+  <tr><th>路径</th><th>干什么</th><th>谁在用</th></tr>
+  <tr><td><code>app/ingest/parser.py</code></td><td>各种文件 → 纯文本（含扫描件 OCR）</td><td>M2 交付物</td></tr>
+  <tr><td><code>app/ingest/chunker.py</code></td><td>纯文本 → 小块（标题分节 + 大块重叠）</td><td>M2 交付物</td></tr>
+  <tr><td><code>app/ingest/pipeline.py</code></td><td>组装：解析→切块→向量化→入库，另含审核/列表/预览</td><td>M2 交付物</td></tr>
+  <tr><td><code>app/core/retrievers.py</code></td><td>检索雏形（查询向量化→算相似度→取 top_k）</td><td>M2 先搭，正式归 M3</td></tr>
+  <tr><td><code>app/domains/goose/config.yaml</code></td><td>鹅领域的参数说明书（集合名/切块大小/检索 top_k/模型）</td><td>pipeline + retriever 读它</td></tr>
+  <tr><td><code>app/domains/goose/data/</code></td><td>鹅的默认知识源（内置原始文件）</td><td>演示时喂给 ingest</td></tr>
+  <tr><td><code>app/domains/config.py</code></td><td>读 <code>domains/&lt;领域&gt;/config.yaml</code> 的统一入口</td><td>通用工具</td></tr>
+  <tr><td><code>data/vector/</code></td><td>ChromaDB 落地目录（块 + 向量 + 元数据的"家"）</td><td>入库/检索实际读写</td></tr>
+  <tr><td><code>tests/</code></td><td>单测（chunker/parser/pipeline）+ 验收脚本</td><td>验证用</td></tr>
+</table>
+
+<h2 id="funcs">2. 核心函数一览 — 谁做什么、返回什么</h2>
+<table>
+  <tr><th>函数</th><th>输入</th><th>输出</th><th>一句话</th></tr>
+  <tr><td><code>parse_to_text(file_path)</code></td><td>文件路径</td><td><code>str</code> 纯文本</td><td>按后缀选解析器；pdf 判扫描件</td></tr>
+  <tr><td><code>chunk_text(text)</code></td><td>纯文本</td><td><code>[{title, text}]</code></td><td>拆成 600 字左右的小块</td></tr>
+  <tr><td><code>_embed(texts)</code></td><td>文本列表</td><td><code>[向量]</code></td><td>每段话变成一串数字</td></tr>
+  <tr><td><code>ingest_document(path, domain)</code></td><td>文件路径 + 领域</td><td><code>{doc_id, chunks, source}</code></td><td><b>四连装</b>：上面三步 + 入库</td></tr>
+  <tr><td><code>list_documents(domain, status)</code></td><td>领域 + 可选状态</td><td>文档列表</td><td>按文档聚合并统计块数</td></tr>
+  <tr><td><code>review_document(doc_id, status)</code></td><td>文档 id + 新状态</td><td><code>{doc_id, status, chunks}</code></td><td>审核：一份文档所有块一起改状态</td></tr>
+  <tr><td><code>retrieve(query, domain, top_k)</code></td><td>问题 + 领域</td><td>命中的块</td><td>检索雏形（过滤 approved）</td></tr>
+</table>
+
+<h2 id="parse">3. 解析 parser.py — 各种文件 → 一段纯文本</h2>
+<p>入口 <code>parse_to_text(file_path)</code>，<b>按文件后缀</b>选解析器：</p>
+<table>
+  <tr><th>后缀</th><th>怎么读</th><th>需要</th></tr>
   <tr><td><code>.md / .txt</code></td><td>纯文本直接读</td><td>无</td></tr>
-  <tr><td><code>.docx</code></td><td><code>python-docx</code> 取所有段落</td><td>doc 分组</td></tr>
+  <tr><td><code>.docx</code></td><td>python-docx 取所有段落文字</td><td>doc 分组</td></tr>
   <tr><td><code>.pdf</code></td><td>逐页提字；扫描件走 OCR</td><td>pypdf + pymupdf</td></tr>
 </table>
-<h3>PDF：数字版 vs 扫描件</h3>
-<p>PDF 有两类，处理方式不同：</p>
-<ul>
-  <li><b>数字 PDF</b>（有文字层，可以选中复制）→ <code>pypdf</code> 直接提取文字，快。</li>
-  <li><b>扫描件</b>（整页是图，没有文字）→ 把页面渲染成图片，交给视觉大模型 <code>qwen-vl</code> OCR 认字，慢但能读。</li>
-</ul>
-<h3>⭐ 怎么判断是不是扫描件？—— 一个值得讲的聪明点</h3>
-<p>最笨的判断是"这一页能提取的字数 &lt; 20 就算扫描件"。但这里有坑：</p>
-<div class="card">
-<b>坑：图文并茂的数字 PDF。</b>一页里图很多、文字很少，能提取的字数自然 &lt; 20 —— 会被<b>误判成扫描件</b>，白白跑去 OCR（慢、费钱、认字还可能更差）。
+<h3>PDF 分两类，处理不一样</h3>
+<div class="flow">
+  <div class="node">数字 PDF <small>有文字层，能选中复制</small></div>
+  <div class="node dark">扫描件 <small>整页是图，没文字层</small></div>
+  <div class="arrow">▼</div>
+  <div class="node">pypdf 直接提字 <small>快</small></div>
+  <div class="node warn">渲染成图 → 视觉模型 OCR <small>qwen-vl 认字，慢但能读</small></div>
 </div>
-<p>所以我们用了<b>双特征</b>一起判断（见 <code>_is_likely_scanned</code>）：</p>
-<pre><code>是扫描件 = 「可提取字数 &lt; 20」 且 「整页被一张 ≥85% 满幅图占据」</code></pre>
-<p>数字 PDF 的插图通常只占局部，盖不满整页，就不会被误判。只有"整页就是一张图"才可能是真扫描件。</p>
-<p>⚠️ 该判断是启发式，不是百分百准 —— 已知代价：图片多且满幅的数字页仍可能走 OCR。这是可接受取舍。</p>
+<h3>⭐ 怎么判断是不是扫描件？（值得讲的聪明点）</h3>
+<p>最笨的判断是"这一页能提的字数 &lt; 20 就算扫描件"，但有个坑：</p>
+<div class="card warn"><b>坑：图文并茂的数字 PDF。</b>一页图多字少，能提的自然数 &lt; 20 → 会被<b>误判成扫描件</b>，白白去跑慢又费钱的 OCR。</div>
+<p>所以用了<b>双特征</b>一起判（见 <code>_is_likely_scanned</code>）：</p>
+<pre><code>是扫描件 = 「可提字数 &lt; 20」 且 「整页被一张 ≥85% 满幅图占据」</code></pre>
+<p>数字 PDF 的插图一般只占局部、盖不满整页，不会被误判；只有"整页就是一张图"才判扫描。⚠️ 这是启发式，代价已知：图多又满幅的页仍可能走 OCR。</p>
+<div class="card tip"><b>docx 的小退让</b>：docx 只取段落文字，<b>图片被直接丢弃</b>（python-docx 的图不进 text）。所以 docx 不会误判扫描件，但图里的字搜不到——这目前是可接受取舍，调优时再补抽图 OCR。</div>
 
-<h2 id="chunk">3. 切块 chunker.py — 纯文本 → 一块一块</h2>
-<p>为什么要切块？一份文档可能上万字，直接整篇塞给模型：<b>太长超上下文、检索时定位不精准、小问题被大文档淹没</b>。所以切成 600 字左右的小块，每块都是独立可检索的。</p>
-<p>规则（都在 <code>chunk_text</code>）：</p>
+<h2 id="chunk">4. 切块 chunker.py — 纯文本 → 一块一块</h2>
+<p>为什么要切块？上万字的文档直接整篇给模型：<b>超上下文、检索定位不准、小问题被淹没</b>。所以切成 600 字左右的小块，每块独立可检索。</p>
+<div class="flow">
+  <div class="node">遇到标题 <code># xxx</code></div>
+  <div class="arrow">▼</div>
+  <div class="node">收尾上一节 → 开新节 <small>title = 新标题</small></div>
+  <div class="arrow">▼</div>
+  <div class="node dark">把正文合成一块 <small>装到 600 字就封</small></div>
+  <div class="arrow">▼</div>
+  <div class="node warn">超长段在句号处开刀 <small>下一块带上 80 字重叠</small></div>
+</div>
+<p>细节规则（都在 <code>chunk_text</code>）：</p>
 <ul>
-  <li><b>标题分节</b>：遇到 <code># 标题</code> 就换一节，一个标题下的内容尽量合成一块。标题按<b>行</b>判断（<code>#</code> 开头），不按段落 —— 否则标题后紧跟的正文会被并进标题丢块（踩过的 bug）。</li>
-  <li><b>贪心聚合</b>：段落一块块往"当前输出块"累积，装得下就装，装到 <code>600</code> 字就封一块。</li>
-  <li><b>超长段切开</b>：一段本身超过 600 字，就在句子边界（。！？ 优先）附近砍一刀，别从词中间硬切。这里有个实习生常踩的点：<b>分节器优先级高于"靠近 600 字"</b> —— 取到了哪个分隔符就从哪断，不贪。</li>
-  <li><b>重叠 overlap</b>：断开的两块，下一块的开头带上上一块末尾的 80 个字。这样一句话正好被切在两块的缝上时，两头都保得住语义，检索不会丢这个意思。</li>
+  <li><b>标题按"行"判断</b>（<code>#</code> 开头就是标题行），不按段落 —— 因为标题后常紧跟正文，按段分会把正文并进标题丢块（踩过的 bug）。</li>
+  <li><b>贪心聚合</b>：正文段落一块块往"当前块"装，装到 600 就封一块。</li>
+  <li><b>超长段切开</b>：正经超过 600 的一段，在句子边界（。！？ 优先）附近砍，不从词中间硬切。分节器优先级压过"靠近 600"——取到哪个分节符就断哪里。</li>
+  <li><b>重叠 80 字</b>：断开的两块，下一块开头带上上一块末尾 80 字，一句话恰好切在缝上时两头都保得住语义。</li>
 </ul>
+<div class="card tip"><b>一句话记切块</b>：一个标题一节，装到 600 封，超长在句号处开刀，缝上留 80 字重叠。</div>
+
+<h2 id="embed">5. 向量化 _embed() — 文字变数字</h2>
+<p><b>机器不比"文字像不像"，比"意思近不近"</b>，而意思要用数字表示。向量化就是把一段话变成一串 1024 维浮点数，意思相近的话，向量就"挤"得近。</p>
 <div class="card">
-<b>一句话记切块</b>：一个标题一节，装到 600 就封，超长了在句号处开一刀，缝上留 80 字重叠。
+<b>例子（概念演示，非真实数值）</b>：
+<br><span class="ex">"鹅是群居水禽"</span> → <code>[0.21, -0.03, 0.87, ...]</code>
+<br><span class="ex">"鹅季节迁飞"</span> → <code>[0.22, -0.01, 0.84, ...]</code> ← 相似！
+<br><span class="ex">"今天天气很好"</span> → <code>[-0.5, 0.9, 0.1, ...]</code> ← 差很远
+</div>
+<p>用的模型是 DashScope 的 <code>text-embedding-v3</code>。**关键规矩**：一次把整批块送进去调一次，<b>别在循环里一个一个调</b>（慢 + 烧钱）。</p>
+
+<h2 id="ingest">6. 入库 pipeline.py — 切好的块 + 向量 → 存进库</h2>
+<p>块的"家"是 <b>ChromaDB</b>，本地文件库（数据落 <code>data/vector/chroma.sqlite3</code>），不用起服务，像 SQLite 之于 MySQL。每个领域一个集合 <code>goose_kb</code>。存进库时每块带着一条元数据（见 §9）。</p>
+<p><code>ingest_document</code> 是四连装，一步步看它的内部顺序：</p>
+<div class="flow">
+  <div class="node">① 解析 <code>parse_to_text</code></div>
+  <div class="arrow">▼</div>
+  <div class="node">② 切块 <code>chunk_text</code> <small>参数从 config 读</small></div>
+  <div class="arrow">▼</div>
+  <div class="node">③ 给每块生成 md5 id + 元数据</div>
+  <div class="arrow">▼</div>
+  <div class="node dark">④ 整批向量化 <code>_embed</code></div>
+  <div class="arrow">▼</div>
+  <div class="node dark">⑤ <code>upsert</code> 进 goose_kb <small>返回 {doc_id, chunks, source}</small></div>
 </div>
 
-<h2 id="ingest">4. 入库 pipeline.py — 切好的块 + 向量 → 存进库</h2>
-<p>切好的块，还不能直接存 —— <b>先要把每块变成"向量"</b>（一串数字，千把维），因为检索比的是"意思远近"，数字才好算。向量化用的模型是 DashScope 的 <code>text-embedding-v3</code>。<b>一次把整批块一起送进去，别在循环里一个一个调</b>（烧钱还慢）。</p>
-<p>存的"库"叫 <b>ChromaDB</b>，是本地文件库（数据落在 <code>data/vector/chroma.sqlite3</code>），不用单独起服务，像 SQLite 之于 MySQL。每个领域一个集合：<code>goose_kb</code>。存进库时每块带着元数据：</p>
+<h2 id="example">7. 一个完整例子，走一遍</h2>
+<p>假设 <code>goose_knowledge.md</code> 是：</p>
+<pre><code># 鹅的栖息地
+鹅主要生活在湖泊和沼泽地带。
+
+# 鹅的迁徙
+鹅每年秋天向南迁徙。</code></pre>
+<p>走 <code>ingest_document(该文件, "goose")</code>：</p>
+<ol>
+  <li><b>解析</b><span class="ex"> md → "鹅主要生活在湖泊和沼泽地带。\n\n鹅每年秋天向南迁徙。"</span></li>
+  <li><b>切块</b><span class="ex"> 两个 <code>#</code> 标题 → 生成 2 块：[{title:"鹅的栖息地",...}, {title:"鹅的迁徙",...}]</span></li>
+  <li><b>生成 id</b><span class="ex"> 1 个 doc_id（uuid）+ 2 个 chunk_id（md5(doc_id+内容)），每块 <code>status=pending</code></span></li>
+  <li><b>向量化入库</b><span class="ex"> 2 块 → 2 个向量 → upsert 进 goose_kb。</span></li>
+</ol>
+<p>之后引擎问"鹅爱吃什么"：检索 <code>retrieve("鹅爱吃什么")</code> → 问题也向量化 → 库里算余弦相似度 → 返回最相近的块（即使块里没有"吃什么"三字）→ 交给大模型回答。这就是"语义检索"，不只是关键字匹配。</p>
+<p class="sub"><b>验证 tip</b>：你可以在这个 md 末尾加一个 <code># 鹅的繁殖</code> 小节再跑，块数 2→3——改一个文件、整条链跟着变，这就是"M2 是你的"的证据。</p>
+
+<h2 id="config">8. config.yaml 干什么 — 领域的"参数说明书"</h2>
+<p>一个领域（goose）长什么样、按什么规矩加工和检索，全写在 <code>domains/goose/config.yaml</code>，代码不写死任何数值：</p>
+<table>
+  <tr><th>配置</th><th>值</th><th>管什么</th></tr>
+  <tr><td><code>collection: goose_kb</code></td><td>goose_kb</td><td>向量库集合名（换领域就换这个）</td></tr>
+  <tr><td><code>chunk.max_chars / overlap</code></td><td>600 / 80</td><td>切块大小与重叠</td></tr>
+  <tr><td><code>retrieve.top_k / status</code></td><td>8 / approved</td><td>检索取前几条、永远只检索已审核</td></tr>
+  <tr><td><code>judge.relevance / coverage_threshold</code></td><td>0.7 / 0.6</td><td>判官质检两项相似度门限</td></tr>
+  <tr><td><code>judge.max_rewrites</code></td><td>3</td><td>检索不到最多改写重试几次</td></tr>
+  <tr><td><code>judge.model / generate.model</code></td><td>qwen-flash / qwen3.5-plus</td><td>判官用便宜模型、生成用强模型</td></tr>
+  <tr><td><code>prompts.*</code></td><td>…</td><td>判官/改写/生成的提示词</td></tr>
+</table>
+<p><b>换领域(goose→student)</b> = 在 <code>domains/student/</code> 建 config.yaml + 放知识文件，代码一行不动。这就是"core 不硬编码领域词"的落地，也是契约铁律①的支撑。</p>
+
+<h2 id="meta">9. 元数据三件套 — 每个块随身带的小标签</h2>
+<p>库里每一"条" = <code>id(chunk_id) + document(块正文) + embedding(向量) + metadata(标签)</code>。元数据是核心，尤其三个字段：</p>
+<table>
+  <tr><th>字段</th><th>含义</th><th>谁需要</th></tr>
+  <tr><td><code>doc_id</code></td><td><b>这份文档的身份证</b>（一份文档 1 个）</td><td>审核时按它一把改整份</td></tr>
+  <tr><td><code>chunk_id</code></td><td><b>这块碎片的身份证</b>（一份文档 N 块 = N 个 id）</td><td>库里每一行的钥匙</td></tr>
+  <tr><td><code>status</code></td><td><b>审核开关</b> pending / approved / rejected</td><td>引擎检索永远只放行 approved</td></tr>
+</table>
 <pre><code>{
   "title": "所属章节标题",
-  "doc_id": "来源文档id",      # 这份文件是谁
+  "doc_id": "这份文档的id",    # 认父：这块属于哪份
   "source": "原文件名",
-  "ocr_used": false,           # 这页走过 OCR 吗（暂固定 false）
-  "status": "pending",         # 审核状态：还没通过
+  "ocr_used": false,           # 走过 OCR 吗（暂固定 false，调优项）
+  "status": "pending",         # 审核开关
   "created_at": "ISO 时间"
 }</code></pre>
+<div class="card tip"><b>status 门禁，成对设计</b>：入库时每块写 <code>pending</code>（入口默认待审）；检索默认过滤 <code>approved</code>（出口只放行）。一个字段两个视图——管理线看 pending 审，引擎只看 approved 答。审核函数 <code>review_document</code> 拿 doc_id 把一份文档所有块状态一起改。</div>
 
-<h2 id="ids">5. 三个"身份证"，别搞混</h2>
-<table>
-  <tr><th>名字</th><th>粒度</th><th>作用</th><th>例子</th></tr>
-  <tr><td><code>doc_id</code></td><td>一份文档</td><td><b>文件的身份证</b>：一份文件一个。管文档级的事（审核、列表）</td><td><code>uuid</code></td></tr>
-  <tr><td><code>chunk_id</code></td><td>一个块</td><td><b>碎片的身份证</b>：一份文档切成 N 块就有 N 个。存在库里每一行</td><td><code>md5(doc_id + 内容)</code></td></tr>
-  <tr><td><code>status</code></td><td>审核开关</td><td><code>pending</code>待审 / <code>approved</code>通过 / <code>rejected</code>拒绝</td><td>—</td></tr>
-</table>
-<h3>创作块 id 时的设计权衡</h3>
-<p><code>chunk_id</code> 现在是 <code>md5(doc_id + 内容)</code>，把文档身份掺了进去。为什么不是更简单的 <code>md5(内容)</code>？</p>
-<ul>
-  <li>若只用内容 md5：两份不同文档里出现<b>完全相同的一段话</b>（比如引自同一段法规），它们在库里的物理行是<b>同一行</b>，审核 A 会把那行 state 改了，B 也连带变 —— <b>状态被串改</b>。</li>
-  <li>掺入 doc_id：每份文档的块唯一，A、B 互不污染（跨文档状态隔离）。</li>
-  <li><b>代价</b>：不同文档含相同文本会各存一份，放弃"跨文档去重 / 重传自动覆盖"。这是取舍，团队已确认选"隔离优先"。</li>
-</ul>
-<h3>⭐ status 门禁 —— 入口 pending，出口 approved</h3>
-<p>这是个漂亮的成对设计：</p>
-<table>
-  <tr><th>谁看</th><th>默认 status</th><th>为什么</th></tr>
-  <tr><td>入库时（你写的）</td><td><code>pending</code></td><td>刚上传，<b>还没人审</b>，先搁着</td></tr>
-  <tr><td>管理线列表</td><td>可查 <code>pending</code></td><td>管理员去看到待审的，点"通过/拒绝"</td></tr>
-  <tr><td><b>问答引擎检索</b></td><td><b>永远 <code>approved</code></b></td><td>对外只答"审核过的知识"，<b>pending/rejected 对用户不可见</b></td></tr>
-</table>
-<p>一个字段，两个视图各取所需：正门是审核门禁在数据层的体现。审核函数 <code>review_document</code> 把一份文档<b>所有块</b>的 status 一起改，改完列表和检索自动跟随（因为都读同一个 metadata）。</p>
-
-<h2 id="retrieve">6. 检索 retrieve() — 怎么把"问题的意思"和库里的块对上</h2>
-<p>入口：<code>retrieve(query, domain, top_k, status="approved") -&gt; list</code>。步骤：</p>
-<ol>
-  <li>把<b>问题也向量化</b>（和入库用同一个 embedding 模型，保证可比较）。</li>
-  <li>在库里对每块算<b>余弦相似度</b>（Chroma 底层存的就是余弦距离）。</li>
-  <li>取距离最近（最相似）的 <code>top_k</code> 块，按相似度降序返回，每块带 <code>{title, source, text, score}</code>。</li>
-  <li><code>score = 1 - 余弦距离</code>，越高越相关，约在 [0,1]。</li>
-  <li>自带 <code>where status=approved</code> —— pending/rejected 根本搜不到。</li>
-</ol>
-<p>实战里问"鹅平时吃什么"，命中的最靠前就是「鹅的饲养」块 —— 哪怕那块里没有"吃什么"三个字，这就是向量检索（语义近，不只是关键字同）。</p>
-
-<h2 id="llama">7. 为什么这个项目不用 llama_index？</h2>
-<div class="card">
-<b>先给结论：不是不能用，是"不用更合适"。</b>llama_index 是个把"读文档→切块→向量化→存库→召回→生成"整条 RAG 流水线<b>封装成高级 API</b> 的框架（几行代码跑通标准 RAG），它已装进依赖（llm 分组第 21 行），但服务里没有任何一个 import —— 它躺着没醒。
+<h2 id="llama">10. 为什么这个项目不用 llama_index？</h2>
+<div class="card warn">
+<b>先给结论：不是不能用，是"不用更合适"。</b>llama_index 把"读文档→切块→向量化→存库→召回→生成"整条 RAG 流程<b>封装成高级 API</b>（几行代码跑标准 RAG）。它已装进依赖（llm 分组），但服务里<b>没有一行 import</b>——它躺着没醒。
 </div>
-<p>我们的需求恰好是"反框架抽象"的定制场景，几个关键点在原生 ChromaDB 里是两三行直白代码，丢进 llama_index 反而麻烦：</p>
+<p>我们的需求恰好是"反框架抽象"的定制场景，关键点在原生 ChromaDB 里是两三行直白代码，丢进 llama_index 反而要翻自定义 API：</p>
 <table>
   <tr><th>需求点</th><th>我们的做法（原生）</th><th>若用 llama_index</th></tr>
-  <tr><td>块 id 掺 doc_id + 内容</td><td>自己一行 <code>md5()</code> 手写</td><td>要找文档才知道怎么自定义 Node id</td></tr>
+  <tr><td>块 id 掺 doc_id + 内容</td><td>一行 <code>md5()</code></td><td>要找文档才知道怎么自定义 Node id</td></tr>
   <tr><td>元数据带 title/doc_id/status</td><td>塞 metadata 即可</td><td>要绕它的内部节点结构</td></tr>
-  <tr><td><b>检索永远过滤 status=approved</b></td><td><code>where={"status": "approved"}</code></td><td>要翻自定义 filter 的 API</td></tr>
-  <tr><td>审核改状态联动</td><td><code>col.update(metadatas=...)</code></td><td>它不关心你的业务状态机，反而贴不上</td></tr>
+  <tr><td><b>检索永远过滤 status=approved</b></td><td><code>where={"status":"approved"}</code></td><td>要翻自定义 filter 的 API</td></tr>
+  <tr><td>审核改状态联动</td><td><code>col.update(...)</code></td><td>它不关心你的业务状态机，贴不上</td></tr>
 </table>
-<p>一句话类比：<b>llama_index 像"把 SQL 藏起来的 ORM + 全套脚手架"</b> —— 做标准 RAG 开发快；但要精细控制 id、过滤、业务状态时，它爱碍事。我们的 RAG 链路短、定制多、还想自己掌握每一环，原生 ChromaDB + 直接调 DashScope 足够，还能少学一层抽象。<b>将来若要做自动合并、句窗、路由器检索这些高级策略，或想用它的评测框架，再考虑接。</b></p>
+<p>一句话类比：llama_index 像"把 SQL 藏起来的 ORM + 全套脚手架"——做标准 RAG 开发快，但要精细控制 id、过滤、业务状态时爱碍事。我们的链路短、定制多、还想掌握每一环，原生 ChromaDB + 直调 DashScope 足够。<b>详见 §11，真到需要高级策略时再考虑接它。</b></p>
 
-<h2 id="todo">8. 后续待办（诚实交代）</h2>
+<h2 id="tuning">11. 后续调优点 — 现在够用，但能更好</h2>
+<h3>A. ollama 检索策略（真需要时再上）</h3>
 <table>
-  <tr><th>项</th><th>状态</th><th>说明</th></tr>
-  <tr><td>vec <code>ocr_used</code> 真实反映</td><td>待导通</td><td>现在 hardcode <code>false</code>；要由 parser 把"这文档是否走了 OCR"的信号传上来</td></tr>
-  <tr><td><code>retrieve</code> 归属</td><td>M3</td><td>目前在 core/，M2 先搭了能用雏形，正式归 M3 加固（top_k 阈值/重排等）</td></tr>
-  <tr><td>接进 M4 上传接口</td><td>待 M4</td><td><code>ingest_document</code> 已就绪，M4 用 BackgroundTasks 包它即可</td></tr>
-  <tr><td>新增领域</td><td>可后补</td><td>student 版只需建 <code>domains/student/config.yaml</code> + 放文件，代码不改</td></tr>
+  <tr><th>策略</th><th>效果</th><th>要不要</th></tr>
+  <tr><td><b>Auto-merging / Sentence-window</b></td><td>命中小块时自动合并或拉宽到整段，减少上下文碎片</td><td>块切太碎、语义被切断时需要</td></tr>
+  <tr><td><b>混合检索（Hybrid）</b></td><td>向量相似 + 关键词（BM25）打分合并，命中更稳</td><td>专有名词/代码缩写时向量不一定抓得住</td></tr>
+  <tr><td><b>重排（Rerank）</b></td><td>召回 top_k 后再用一个精排模型把顺序再排准</td><td>top_k 大、结果需要更准的顺序时</td></tr>
+  <tr><td><b>路由 / sub-question</b></td><td>问题拆成子问、分发给不同索引再合并</td><td>问题复杂、跨多主题时</td></tr>
+</table>
+<p>这些正是 llama_index <b>或许值得引入的场景</b>——它内置了这些检索策略和评测框架，到那时再评估"自己手写 vs 接框架"的取舍。</p>
+<h3>B. 数据与业务层面</h3>
+<table>
+  <tr><th>项</th><th>现状</th><th>改进</th></tr>
+  <tr><td><code>ocr_used</code> 真实反映</td><td>固定 false</td><td>让 parser 回传"这页是否走 OCR"，写进元数据</td></tr>
+  <tr><td>docx 图片丢失</td><td>图被丢弃</td><td>抽图 + OCR（复用 PDF 那套判别）</td></tr>
+  <tr><td>重传行为</td><td>content+doc_id 唯一 → 重复传会成新文档</td><td>想要"重传覆盖"需换 id 方案（§9 权衡）</td></tr>
+  <tr><td>检索健壮性</td><td>单次查询</td><td>改写 + 多轮重试（config 的 judge 已预留）</td></tr>
 </table>
 
-<h2 id="verify">9. 怎么自己验证「M2 做完了」</h2>
+<h2 id="verify">12. 怎么自己验证「M2 做完了」</h2>
 <ol>
   <li><b>跑单测</b>：<code>uv run pytest tests/ -q</code> → 期望 <b>11 passed</b>（chunker/parser/pipeline）。</li>
   <li><b>跑验收脚本</b>（真向量化，耗 2 次 DashScope 额度）：
@@ -223,16 +443,35 @@
 uv run python tests/acceptance.py
 # 全部 ✓ — M2 验收通过</code></pre>
   </li>
-  <li><b>亲手"驾驶"它</b>：在 <code>goose_knowledge.md</code> 末尾加个 <code># 鹅的繁殖</code> 小节，重跑验收脚本，块数 3→4 —— 一改文件、整条链就跟着变，这就是"懂了"的证据。</li>
+  <li><b>亲手"驾驶"它</b>：改 <code>goose_knowledge.md</code> 加个小节，重跑验收，块数 +1——一改文件整条链就变，这是"懂了"的证据。</li>
 </ol>
 
+<h2 id="env">环境怎么跑 — PyCharm / uv run（避免 ModuleNotFoundError）</h2>
+<div class="card warn">
+<b>常见翻车</b>：<code>ModuleNotFoundError: No module named 'dashscope'</code>。这通常不是代码错，而是<b>用了错误解释器</b>——项目依赖装在 <code>backend/.venv</code> 里，裸 <code>python</code>（比如 Anaconda 自带的）里根本没装。
+</div>
+<table>
+  <tr><th>跑法</th><th>用哪个解释器</th><th>dashscope 在吗</th><th>能跑吗</th></tr>
+  <tr><td>裸 <code>python</code>（Anaconda）</td><td><code>D:\Anaconda\python.exe</code></td><td>✗ 没有</td><td>✗ 报错</td></tr>
+  <tr><td><code>uv run python ...</code></td><td><code>backend\.venv\Scripts\python.exe</code></td><td>✓ 有</td><td>✓ 能跑</td></tr>
+  <tr><td><b>PyCharm</b>（配好 .venv 后）</td><td><code>backend\.venv\Scripts\python.exe</code></td><td>✓ 有</td><td>✓ 能跑</td></tr>
+</table>
+<h3>PyCharm 一次性配置（把解释器指到项目 venv）</h3>
+<ol>
+  <li><code>Settings</code> → <code>Project: geoAgent</code> → <code>Python Interpreter</code></li>
+  <li><code>Add Interpreter</code> → <code>Add Local Interpreter</code> → 选 <b>Existing</b></li>
+  <li>路径填 <code>D:\桌面\geoAgent\backend\.venv\Scripts\python.exe</code>，确定</li>
+</ol>
+<p>.venv 在 <code>backend/</code> 里（不在 <code>geoAgent/</code> 根），别选错层。</p>
+<h3>铁律</h3>
+<div class="card tip">本项目的 Python 命令<b>要么带 <code>uv run</code> 前缀</b>（命令行），<b>要么 PyCharm 解释器指向 .venv</b>——二选一，别用裸 python。缺哪个可选项用 <code>uv sync --extra &lt;分组&gt;</code> 装：<code>llm</code>（dashscope/chroma）、<code>doc</code>（pypdf/pymupdf）、<code>dev</code>（pytest）。</div>
+
 <div class="foot">
-本文档配合 <code>docs/contracts/CONTRACT.md</code> §3.1 / §5 阅读。契约已同步 M2 的 chunk_id 与扫描件判定实现。
+本文档配合 <code>docs/contracts/CONTRACT.md</code> §3.1 / §5 阅读。契约已同步 M2 的 chunk_id 与扫描件判定实现。演示阶段数据来自 <code>domains/goose/knowledge/</code>，M4 完成后改为前端上传到 <code>backend/uploads/</code>，流程不变。目录已改名：向量库在 <code>backend/store/</code>，知识源在 <code>domains/goose/knowledge/</code>。
 </div>
 </div>
 
 <script>
-  // 简单滚动高亮目录
   const links=[...document.querySelectorAll('.toc a')];
   const secs=links.map(a=>document.querySelector(a.getAttribute('href')));
   window.addEventListener('scroll',()=>{
