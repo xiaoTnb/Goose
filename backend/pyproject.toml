@@ -10,19 +10,18 @@ dependencies = [
     "pymysql>=1.1",
     "cryptography>=43.0",
     "python-dotenv>=1.0",
-    "passlib[bcrypt]>=1.7",
+    "bcrypt>=4.0",       # 密码哈希（passlib 1.7 与 bcrypt 5 不兼容，直接用 bcrypt 原生 API）
     "pyjwt>=2.9",
     "swagger-ui-bundle>=1.1.0",
+    "python-multipart>=0.0.9",  # FastAPI 文件上传（聊天附件）需要
 ]
 
 [project.optional-dependencies]
 llm = [
-    "langgraph>=0.2",
-    "llama-index>=0.11",
-    "llama-index-vector-stores-chroma>=0.2",
     "chromadb>=0.5",
     "dashscope>=1.20",
-    "openai>=1.40",
+    "jieba>=0.42",        # 中文分词：混合检索 BM25 通道用
+    "rank_bm25>=0.2.2",   # 纯 Python BM25：与向量召回做 RRF 融合
 ]
 doc = [
     "pypdf>=5.0",

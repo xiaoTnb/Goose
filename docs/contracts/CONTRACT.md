@@ -90,24 +90,31 @@ M3 检索**永远**带过滤 `status == "approved"`。（完整版：M2 章）
 ### 3.2 引擎出口 `ask_stream`（M3 产出 → M5 消费）
 
 ```
-async def ask_stream(domain: str, query: str, session_id: str, history: list) -> AsyncIterator[dict]
-  domain    : "goose" | "student"
-  query     : 用户原话（质检锚定它，不锚定改写后）
-  history   : 前几轮 [{"q":..,"a":..}]，最多 5 轮
+async def ask_stream(domain: str, query: str, session_id: str,
+                     history: list | None = None, images: list | None = None,
+                     attachments: list | None = None) -> AsyncIterator[dict]
+  domain      : "goose" | "student"
+  query       : 用户原话（质检锚定它，不锚定改写后）
+  history     : 前几轮 [{"q":..,"a":..}]，最多 5 轮（指代消解 + 生成上下文）
+  images      : 图片 data URL / 公网 URL 列表；VL 模型转写成文字问题后走文本管线
+  attachments : 当轮附件 [{"filename","text"}]；不入知识库只拼进生成上下文
 ```
 
-### 3.3 六种 SSE 事件（M3 定义，M5 后端转发，前端渲染）
+### 3.3 七种 SSE 事件（M3 定义，M5 后端转发，前端渲染）
 
-| 事件         | data                                | 前端动作       |
-| ---------- | ----------------------------------- | ---------- |
-| `retrieve` | `{"hits":[{"title","score"}]}`      | 思考面板：找到什么  |
-| `judge`    | `{"relevant","coverage","passed"}`  | 面板：绿勾/红叉   |
-| `rewrite`  | `{"attempt","query"}`               | 面板：显示新问法   |
-| `token`    | `{"delta"}`                         | 正文追加 → 打字机 |
-| `done`     | `{"answer","sources","elapsed_ms"}` | 收尾+存历史     |
-| `error`    | `{"code","message"}`                | 系统故障提示     |
+> 主力通道 `POST /api/chat/stream`（fetch 流式，支持图片/附件）；GET 版仅纯文字向后兼容。
 
-> 陷阱：检索不到资料走 `done`（"知识库无法回答"），**不是** `error`。
+| 事件         | data                                                                 | 前端动作                             |
+| ---------- | -------------------------------------------------------------------- | -------------------------------- |
+| `retrieve` | `{"queries":[..],"hits":[{"title","source","score"}],"vision"}`      | 思考面板：找到什么；`vision=true` 显示"看图提问" |
+| `judge`    | `{"relevant","coverage","passed"}`                                   | 面板：绿勾/红叉                         |
+| `rewrite`  | `{"attempt","query"}`                                                | 面板：显示新问法                         |
+| `clarify`  | `{"question"}`                                                       | 反问气泡：问题模糊，本轮不生成                  |
+| `token`    | `{"delta"}`                                                          | 真流式增量 → 打字机                      |
+| `done`     | `{"answer","sources","elapsed_ms","user_msg_id","assistant_msg_id"}` | 收尾+存历史（消息 id 供"重新生成"回滚）          |
+| `error`    | `{"code","message"}`                                                 | 系统故障提示                           |
+
+> 陷阱：检索不到资料走 `done`（"知识库无法回答"），**不是** `error`；问题模糊走 `clarify`，也**不是** `error`。
 
 ### 3.4 错误统一格式（全后端通用）
 

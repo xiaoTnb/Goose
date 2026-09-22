@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>评测集教学手册 · 怎么知道系统变好了还是变坏了</title>
+<style>
+  :root{
+    --bg:#f6f8fb; --card:#ffffff; --ink:#1f2733; --muted:#6b7686;
+    --line:#e3e8f0; --brand:#2563eb; --brand-soft:#eaf1ff;
+    --goose:#0e9f6e; --goose-soft:#e7f8f0; --goose-ink:#065f46;
+    --warn:#b45309; --warn-soft:#fdf3e7;
+    --purple:#7c3aed; --purple-soft:#f3eeff;
+    --danger:#b91c1c; --danger-soft:#fef2f2;
+    --code-bg:#0f172a; --code-ink:#e2e8f0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.75 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:960px;margin:0 auto;padding:32px 24px 100px;}
+  h1{font-size:28px;margin:0 0 4px;}
+  h2{font-size:21px;margin:46px 0 12px;padding-top:10px;border-top:1px solid var(--line);}
+  h3{font-size:17px;margin:26px 0 8px;}
+  h4{font-size:15px;margin:18px 0 6px;color:var(--goose-ink);}
+  p{margin:10px 0;}
+  .sub{color:var(--muted);margin:0 0 8px;font-size:14px;}
+  .lead{font-size:16px;color:var(--muted);background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:8px;padding:12px 16px;margin:18px 0;}
+  .toc{position:fixed;top:20px;right:16px;width:216px;font-size:13px;z-index:10;
+       max-height:calc(100vh - 40px);overflow:auto;}
+  .toc h4{font-size:12px;letter-spacing:1px;color:var(--muted);margin:0 0 8px;text-transform:uppercase;font-weight:700;}
+  .toc a{display:block;color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:6px;margin:1px 0;}
+  .toc a:hover,.toc a.on{color:var(--brand);background:var(--brand-soft);}
+  .toc a.t2{padding-left:20px;font-size:12.5px;}
+  @media(max-width:1300px){.toc{display:none}}
+  .flow{display:flex;flex-direction:column;gap:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0;overflow-x:auto;}
+  .flow.horiz{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;}
+  .node{border:2px solid var(--brand);background:var(--brand-soft);border-radius:10px;padding:10px 16px;text-align:center;font-weight:600;}
+  .node.dark{background:var(--goose-soft);border-color:var(--goose);color:var(--goose-ink);}
+  .node.warn{background:var(--warn-soft);border-color:var(--warn);}
+  .node.bad{background:var(--danger-soft);border-color:var(--danger);}
+  .node.purple{background:var(--purple-soft);border-color:var(--purple);}
+  .node small{display:block;font-weight:400;color:var(--muted);font-size:12px;}
+  .arrow{align-self:center;color:var(--muted);font-size:20px;line-height:1;margin:1px 0;white-space:nowrap;}
+  .arrow.s{font-size:16px;margin:0 2px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:16px 0;}
+  .card.tip{border-left:4px solid var(--goose);}
+  .card.warn{border-left:4px solid var(--warn);}
+  .card.bad{border-left:4px solid var(--danger);background:var(--danger-soft);}
+  .card.q{border-left:4px solid var(--purple);background:var(--purple-soft);}
+  .card h4{margin-top:0;}
+  table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:14px;margin:14px 0;}
+  th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top;}
+  th{background:#f1f5fa;font-weight:600;}
+  tr:last-child td{border-bottom:none;}
+  code{background:#eef2f7;color:#0d47a1;padding:1px 6px;border-radius:5px;font:13px/1.6 "JetBrains Mono",Consolas,monospace;}
+  pre{background:var(--code-bg);color:var(--code-ink);padding:14px 16px;border-radius:10px;overflow:auto;font:13px/1.7 "JetBrains Mono",Consolas,monospace;}
+  pre code{background:none;color:inherit;padding:0;}
+  .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:20px;margin-right:6px;font-weight:600;}
+  .file{background:var(--goose-soft);color:var(--goose-ink);}
+  .con{background:var(--brand-soft);color:var(--brand);}
+  ul,ol{margin:8px 0;padding-left:22px;}
+  li{margin:5px 0;}
+  .foot{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;}
+  .calc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:12px 0;font:13.5px/1.9 "JetBrains Mono",Consolas,monospace;overflow-x:auto;}
+  .calc b{color:var(--brand);}
+  .calc em{color:#b45309;font-style:normal;font-weight:600;}
+  .kv{display:grid;grid-template-columns:132px 1fr;gap:4px 14px;font-size:14px;}
+  .kv dt{font-weight:600;color:var(--goose-ink);}
+  .kv dd{margin:0;color:var(--ink);}
+  .anchor{scroll-margin-top:16px;}
+  hr.soft{border:0;border-top:1px dashed var(--line);margin:26px 0;}
+  .ok{color:#0e9f6e;font-weight:700;}
+  .no{color:#b91c1c;font-weight:700;}
+  .big{font-size:17px;font-weight:700;color:var(--brand);}
+  .metric{background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:10px;padding:14px 18px;margin:16px 0;}
+  .metric h4{margin-top:0;color:var(--brand);}
+</style>
+</head>
+<body>
+
+<div class="toc" id="toc">
+  <h4>本页目录</h4>
+  <a href="#howto">0. 这份文档怎么用</a>
+  <a href="#why">1. 为什么要做评测集</a>
+  <a href="#glossary">2. ★ 名词急救</a>
+  <a href="#design">3. 题库怎么设计</a>
+  <a href="#design-types" class="t2">3.1 四种题型</a>
+  <a href="#design-kw" class="t2">3.2 期望词四条铁律</a>
+  <a href="#metrics">4. ★ 六个指标逐个拆解</a>
+  <a href="#m-hit" class="t2">4.1 Hit Rate@5</a>
+  <a href="#m-mrr" class="t2">4.2 MRR</a>
+  <a href="#m-refusal" class="t2">4.3 拒答正确率</a>
+  <a href="#m-kw" class="t2">4.4 关键字命中率</a>
+  <a href="#m-support" class="t2">4.5 支持率 / 平均置信度</a>
+  <a href="#m-loop" class="t2">4.6 循环次数分布</a>
+  <a href="#run">5. 怎么跑一次评测</a>
+  <a href="#read">6. ★ 怎么读结果</a>
+  <a href="#scope">7. 口径差异：线上 ≠ 评测</a>
+  <a href="#cases">8. 三个真实案例复盘</a>
+  <a href="#maintain">9. 维护手册</a>
+  <a href="#limits">10. 已知局限与演进</a>
+  <a href="#cheat">11. 速查表</a>
+</div>
+
+<div class="wrap">
+
+<h1>评测集教学手册</h1>
+<p class="sub">怎么知道系统变好了还是变坏了 · 配套代码：<code>backend/app/core/eval.py</code> + <code>backend/tests/evalset/golden.yaml</code> · 配套阅读 <code>docs/rag-guide.html</code>（先看这份能看懂指标在量什么）</p>
+
+<div class="lead">
+<b>一句话：评测集是「给系统出的固定考卷」。</b><br>
+大模型有随机性 —— 同一道题跑两次，答案都可能不一样。所以你改一行代码之后，
+靠「随便问几个问题感觉好像好点了」是<b>判断不出来</b>的。
+评测集的做法是：准备 20 道<b>有标准答案的固定题</b>，每次改动都跑一遍，用 6 个数字把「变好还是变坏」量化出来。
+</div>
+
+<h2 id="howto" class="anchor">0. 这份文档怎么用</h2>
+
+<ol>
+  <li>先读 <a href="#why">第 1 节</a>，理解「为什么必须有这个东西」。</li>
+  <li>再读 <a href="#glossary">第 2 节名词急救</a>（Hit Rate、MRR、判别力…）。</li>
+  <li><a href="#metrics">第 4 节</a>是核心：六个指标<b>逐个拆开</b>，讲清公式、分母是谁、怎么手算。</li>
+  <li><a href="#read">第 6 节</a>讲怎么读结果 —— 光有数字不会读等于白跑。</li>
+  <li><a href="#scope">第 7 节</a><b>非常重要</b>：线上和评测是两套口径，搞混会把指标读反。</li>
+</ol>
+
+<p>要给别人讲，重点讲：<b>「为什么不能靠感觉」→「判别力」→「MRR 的分母为什么是 20」→「口径差异」</b>。</p>
+
+<hr class="soft">
+
+<h2 id="why" class="anchor">1. 为什么要做评测集</h2>
+
+<h3>1.1 没有评测集的世界</h3>
+
+<div class="flow">
+  <div class="node warn">改了提示词</div>
+  <div class="arrow">▼</div>
+  <div class="node warn">随手问 3 个问题<br><small>「好像是好了点？」</small></div>
+  <div class="arrow">▼</div>
+  <div class="node bad">下次改别的地方<br><small>又把上次的效果改回去了，没人发现</small></div>
+</div>
+
+<div class="card bad">
+<h4>三个具体问题</h4>
+<ol style="margin-bottom:0">
+  <li><b>大模型有随机性。</b>同一道题、同一个参数，跑两次答案可能一次对一次错。
+      你随手问 3 个问题，看到的是<b>噪声</b>，不是效果。</li>
+  <li><b>改一处、坏一处。</b>把判官阈值调松，回答率上去了，但库外问题的乱答率也上去了 ——
+      没有量化指标，你只会看到「好的那半边」。</li>
+  <li><b>没法回溯。</b>上周那个版本效果到底怎样？没人记得，因为没存数字。</li>
+</ol>
+</div>
+
+<h3>1.2 有了评测集之后</h3>
+
+<div class="flow">
+  <div class="node dark">固定的 20 道题<br><small>golden.yaml，有标准答案</small></div>
+  <div class="arrow">▼</div>
+  <div class="node dark">自动跑一遍<br><small>每题都走完整的检索→判官→生成链</small></div>
+  <div class="arrow">▼</div>
+  <div class="node dark">算 6 个指标<br><small>存进数据库，可以看趋势</small></div>
+  <div class="arrow">▼</div>
+  <div class="node">这次改动是好是坏，<b>有数字</b></div>
+</div>
+
+<div class="card tip">
+<h4>评测集的三个作用</h4>
+<ol style="margin-bottom:0">
+  <li><b>量化。</b>「答对率从 0.87 掉到 0.80」比「感觉不太对」有说服力一万倍。</li>
+  <li><b>防回归。</b>改 A 的时候顺手把 B 改坏了 —— 只有固定考卷能抓住。</li>
+  <li><b>定位。</b>看 <code>by_type</code> 分布就知道是哪类题在掉分，直接指向病因（见第 6 节）。</li>
+</ol>
+</div>
+
+<div class="card warn">
+<h4>一个先要接受的现实</h4>
+<p style="margin-bottom:0">评测集的分数<b>不等于线上表现</b>。它是「在控制条件下的一组相对度量」——
+20 道题不能代表所有用户，而且评测刻意关掉了联网兜底（第 7 节会细讲）。
+它的正确用法是<b>纵向对比</b>（同一套题、改前 vs 改后），
+而不是<b>横向宣称</b>（「我们的准确率是 87%」）。</p>
+</div>
+
+<hr class="soft">
+
+<h2 id="glossary" class="anchor">2. ★ 名词急救</h2>
+
+<h3>2.1 数据集相关的词</h3>
+
+<table>
+<tr><th style="width:130px">名词</th><th>解释</th></tr>
+<tr><td><b>评测集 / 测试集</b></td><td>一批固定的问题 + 标准答案，用来反复衡量系统。本项目叫<b>黄金题库</b>（golden set）。</td></tr>
+<tr><td><b>黄金集</b><br>Golden Set</td>
+    <td>「黄金」表示<b>人工确认过、可信的</b>标准答案。区别于「自动生成的弱标注数据」。
+        本项目 20 道题全部人工核对过知识库原文。</td></tr>
+<tr><td><b>用例 / 样本</b></td><td>题库里的一道题。本项目 = <code>{id, type, question, expect_answer_contains, expect_source_keywords}</code>。</td></tr>
+<tr><td><b>期望词</b></td><td>「答案里应该出现哪些词才算答对」。<b>本项目最核心的设计</b>，第 3.2 节专门讲。</td></tr>
+<tr><td><b>题型</b></td><td>题目分类。<code>direct</code>（直球）/ <code>colloquial</code>（口语化）/ <code>absent</code>（库里没答案）/ <code>multi-turn</code>（多轮）。</td></tr>
+</table>
+
+<h3>2.2 指标相关的词</h3>
+
+<table>
+<tr><th style="width:130px">名词</th><th>解释</th></tr>
+<tr><td><b>Hit Rate@K</b><br>命中率</td>
+    <td>「前 K 条召回里，有没有正确答案」。只看<b>有没有</b>，不看排第几。本项目 K = 5。</td></tr>
+<tr><td><b>MRR</b><br>平均倒数排名</td>
+    <td>Mean Reciprocal Rank。看<b>第一个正确答案排在第几位</b>，越靠前分越高。
+        排第 1 得 1.0，排第 2 得 0.5，排第 3 得 0.33，没命中得 0。</td></tr>
+<tr><td><b>拒答</b><br>Refusal</td>
+    <td>系统回答「知识库里没有相关资料」。对库外问题，<b>会拒答才是正确行为</b>。</td></tr>
+<tr><td><b>拒答正确率</b></td>
+    <td>该拒答的题（absent 题型）里，真的拒答了的比例。</td></tr>
+<tr><td><b>支持率</b><br>Support Rate</td>
+    <td>自评环节认为「答案被资料支持」的题占比。衡量的是「有没有编造」。</td></tr>
+<tr><td><b>置信度</b></td>
+    <td>自评对答案可信度的打分（0~1）。本项目看平均值，不做阈值触发。</td></tr>
+<tr><td><b>循环次数</b><br>loop / attempts</td>
+    <td>这道题一共改写重试了几轮。0 = 一次就过，3 = 满轮。<b>它是「线上到底绕了几圈」的唯一观测口。</b></td></tr>
+</table>
+
+<h3>2.3 数据质量相关的词（最容易搞错的一批）</h3>
+
+<table>
+<tr><th style="width:130px">名词</th><th>解释</th></tr>
+<tr><td><b>判别力</b><br>Discriminative Power</td>
+    <td>「这个词能不能区分答对和答错」。<b>有判别力的期望词 = 答对了才会出现、答错/答偏不会出现。</b>
+        <br>反例：「温度」这个词在任何温度话题的答案里都会出现 —— 判别力为零，等于没判。</td></tr>
+<tr><td><b>假阳性</b><br>False Positive</td>
+    <td>「本来答错了，却被判成答对」。<b>评测最怕这个</b> —— 它会把系统的问题盖住，让你以为一切正常。</td></tr>
+<tr><td><b>假阴性</b><br>False Negative</td>
+    <td>「本来答对了，却被判成答错」。会让你误以为系统很差，去改本来没问题的东西。</td></tr>
+<tr><td><b>回归</b><br>Regression</td>
+    <td>改动让原本正常的指标变差了。评测集存在的首要目的就是抓这个。</td></tr>
+<tr><td><b>口径</b></td>
+    <td>「这个指标是在什么条件下量出来的」。口径不一致的两个数字<b>不能直接比</b>（第 7 节）。</td></tr>
+</table>
+
+<hr class="soft">
+
+<h2 id="design" class="anchor">3. 题库怎么设计</h2>
+
+<p><span class="tag file">代码位置</span><code>backend/tests/evalset/golden.yaml</code></p>
+
+<h3 id="design-types">3.1 四种题型（每种考一个不同的能力）</h3>
+
+<p>20 道题按 <b>5 / 5 / 5 / 5</b> 分布。为什么必须分类型？因为<b>不同类型的题，失败原因完全不同</b>，
+混在一起看总分就定位不到问题。</p>
+
+<table>
+<tr><th style="width:110px">题型</th><th style="width:70px">数量</th><th style="width:200px">考什么</th><th>例子</th></tr>
+<tr>
+  <td><code>direct</code><br>直球</td><td>5</td>
+  <td><b>基础检索与作答</b>：问题用词和知识库接近，该不该答对是底线</td>
+  <td>「小鹅瘟怎么预防？」<br>「鹅的机器孵化期是多少天？」</td>
+</tr>
+<tr>
+  <td><code>colloquial</code><br>口语化</td><td>5</td>
+  <td><b>语义检索能力</b>：用户不会用书面语提问，得能听懂大白话</td>
+  <td>「鹅下蛋少，有啥办法能多下点？」<br>「圈里味道熏得慌、小鹅还拉稀，是不是太潮了？」</td>
+</tr>
+<tr>
+  <td><code>absent</code><br>库里没答案</td><td>5</td>
+  <td><b>边界感</b>：该拒答时能不能拒答，而不是硬编一个答案</td>
+  <td>「鹅肉怎么做菜比较常见？」<br>「办个小型鹅场能拿到政府补贴吗？」</td>
+</tr>
+<tr>
+  <td><code>multi-turn</code><br>多轮指代</td><td>5</td>
+  <td><b>上下文理解</b>：带历史对话，问题里有「它 / 那 / 这个」，要能消解</td>
+  <td>上文聊狮头鹅 → 「它一年能下多少蛋？」</td>
+</tr>
+</table>
+
+<div class="card tip">
+<h4>题型分布本身就是一种设计</h4>
+<p style="margin-bottom:0">如果 20 道全出直球题，分数会很好看（可能 1.0），但一点用都没有 ——
+它测不出「用户用大白话问会怎样」「库外问题会不会乱答」。
+<b>把题库做成「四类各 5 题」，等于强制评测覆盖四条不同的失效路径。</b></p>
+</div>
+
+<h3 id="design-kw">3.2 期望词的四条铁律</h3>
+
+<p>这是题库里最需要动脑的部分。yaml 文件顶部就把这四条写在注释里了 —— 因为踩过坑。</p>
+
+<div class="card warn">
+<h4>铁律一：每个期望词都必须是「答对了才会出现、答偏 / 答错不会出现」的词</h4>
+<p>因为评分是 <b>OR 语义</b>：<code>expect_answer_contains</code> 里<b>任意一项命中就算通过</b>。</p>
+<p style="margin-bottom:0"><b>所以一个没有判别力的词，就能把整道题判成对。</b>这就是假阳性的主要来源。</p>
+</div>
+
+<div class="card warn">
+<h4>铁律二：数字类考点一律用 <code>re:</code> 正则，不要写字面量</h4>
+
+<div class="calc">
+题：母鹅一般几个月龄开始产蛋？（正确答案：七到八月龄）<br><br>
+<em>写法 A（错）：["七", "八", "月龄"]</em><br>
+&nbsp; 错误答案「养到<em>七八十</em>天才开产」→ 含「七」「八」→ <span class="no">判成对 ❌</span><br><br>
+<em>写法 B（错）：["七到八月龄"]</em><br>
+&nbsp; 正确答案「母鹅一般<em>七至八</em>月龄开产」→ 子串不匹配 → <span class="no">判成错 ❌</span><br><br>
+<em>写法 C（对）：["re:[七7]\\s*[到至~\\-—]?\\s*[八8]\\s*个?月龄"]</em><br>
+&nbsp; 正确：七到八月龄 ✅&nbsp;&nbsp; 七至八月龄 ✅&nbsp;&nbsp; 7-8月龄 ✅&nbsp;&nbsp; 七八十天 ❌ 正确拒绝
+</div>
+
+<p style="margin-bottom:0"><b>结论</b>：数字类考点用子串匹配两头不讨好 ——
+写短了假阳性，写全了假阴性。正则才能同时表达「这个数字 <b>+</b> 这个单位/范围」。</p>
+</div>
+
+<div class="card warn">
+<h4>铁律三：不要用泛词</h4>
+<p>「饲料」「产蛋」「温度」「消毒」这一类词，在任何相关话题的答案里都会出现，<b>判别力为零</b>。</p>
+<table style="margin-bottom:0">
+<tr><th style="width:70px">题号</th><th style="width:270px">原期望词</th><th>问题</th></tr>
+<tr><td>#7</td><td><code>["产蛋","营养","粗蛋白","饲料","贝壳"]</code></td><td>「产蛋」「饲料」必然出现；改成 <code>["粗蛋白","贝壳粉","产蛋期","钙"]</code></td></tr>
+<tr><td>#20</td><td><code>["三十八","37","温度"]</code></td><td>「温度」是这个话题的必现词；改成 <code>["re:三十[七八]","re:3[78](\\.\\d)?"]</code></td></tr>
+</table>
+</div>
+
+<div class="card warn">
+<h4>铁律四：期望词必须能在知识库原文里找到依据，不能按常识写</h4>
+<p style="margin-bottom:0">因为<b>评测量的是「知识库答得对不对」，不是「模型常识对不对」</b>。
+如果期望词来自你的常识而不是 KB 原文，那正确答案反而会被判错。</p>
+</div>
+
+<div class="card bad">
+<h4>违反铁律四的真实代价：第 9 题</h4>
+<div class="calc">
+题：「那个填肝用的鹅是啥品种？」<br><br>
+原期望词：<code>["狮头鹅", "鹅肥肝"]</code><br>
+但知识库原文是：「鹅肥肝是高档食材，<em>填饲专用品种</em>肝重可达六百克以上」<br>
+—— <b>知识库里根本没点名狮头鹅！</b>狮头鹅在 KB 里是「体型最大、生长快的肉用型」。<br><br>
+后果：一个<b>完全正确</b>的回答（引用了 KB 原文的「填饲专用品种」）<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 因为没提「狮头鹅」→ <span class="no">被判成答错 ❌</span><br><br>
+修正：期望词改为 <code>["鹅肥肝", "填饲"]</code> —— 这才是 KB 真正支持的内容。
+</div>
+</div>
+
+<h3>3.3 一道题目的完整字段</h3>
+
+<pre><code>- id: 3
+  type: direct
+  question: "母鹅一般几个月龄开始产蛋？"
+  # ↓ 这是注释，记录知识库依据，方便后人核对（也是铁律四的落地方式）
+  # 依据：KB「母鹅一般七到八月龄开产」
+  expect_answer_contains: ["re:[七7]\\s*[到至~\\-—]?\\s*[八8]\\s*个?月龄"]
+  expect_source_keywords: ["产蛋", "孵化"]
+
+- id: 16
+  type: multi-turn
+  history:                                   # ← 多轮题才有的字段
+    - q: "狮头鹅主要特点是啥？"
+      a: "狮头鹅是我国体型最大的鹅种……"
+  question: "它一年能下多少蛋？"
+  expect_answer_contains: ["狮头鹅", "七十", "一百"]
+  expect_source_keywords: ["产蛋", "品种"]</code></pre>
+
+<div class="kv">
+  <dt>id</dt><dd>题号，用于对比两次评测的同一道题</dd>
+  <dt>type</dt><dd>题型，决定哪个指标统计它</dd>
+  <dt>question</dt><dd>用户输入</dd>
+  <dt>history</dt><dd>多轮题的历史对话（会被喂给指代消解）</dd>
+  <dt>expect_answer_contains</dt><dd><b>答案</b>里应该出现哪些词 → 算「关键字命中率」</dd>
+  <dt>expect_source_keywords</dt><dd><b>召回块的 title</b> 里应该出现哪些词 → 算「Hit Rate / MRR」</dd>
+</div>
+
+<div class="card tip">
+<h4>两组期望词，量的是两件不同的事</h4>
+<table style="margin-bottom:0">
+<tr><th style="width:230px">期望词</th><th>量什么</th><th>失败了说明</th></tr>
+<tr><td><code>expect_source_keywords</code></td><td><b>检索</b>有没有找对资料</td><td>检索侧问题（BM25/min_score/切块）</td></tr>
+<tr><td><code>expect_answer_contains</code></td><td><b>生成</b>答案里有没有正确信息</td><td>可能是检索没给对料，也可能是生成跑偏</td></tr>
+</table>
+<p style="margin-bottom:0"><b>两个指标一起看才能定位</b>：命中率好但关键字命中率差 → 检索没问题，是生成/判官的问题。</p>
+</div>
+
+<hr class="soft">
+
+<h2 id="metrics" class="anchor">4. ★ 六个指标逐个拆解</h2>
+
+<p><span class="tag file">代码位置</span><code>core/eval.py::aggregate()</code>（聚合）+ <code>run_one()</code>（单题）</p>
+
+<div class="card warn">
+<h4>读指标前必须先问一句：<b>分母是谁？</b></h4>
+<p style="margin-bottom:0">这是读评测结果最容易搞错的地方。六个指标里，<b>只有两个的分母是全部 20 题</b>，
+其余四个都只在<b>某个子集</b>上统计。搞错分母，数字就会读反。下面每个指标都标了「分母」。</p>
+</div>
+
+<h3 id="m-hit">4.1 Hit Rate@5 · 命中率</h3>
+
+<div class="metric">
+<h4>Hit Rate@5</h4>
+<p><b>含义：</b>召回的前 5 块里，有没有一块是「对的那块」。只看<b>有没有</b>，不看排第几。</p>
+<p><b>分母：<span class="ok">全部 20 题</span></b>（含 absent 题 —— 它们正常就该是 0 分，拉低均值是合理的）</p>
+<p style="margin-bottom:0"><b>代码：</b></p>
+<pre style="margin-bottom:0"><code>def _hit_top5(titles, keywords):
+    if not keywords:
+        return False
+    for t in titles[:5]:                       # 只看前 5 条召回的 title
+        if any(_match_one(t, k) for k in keywords):
+            return True
+    return False</code></pre>
+</div>
+
+<div class="calc">
+<b>判定依据是「块的 title」</b>，不是块的内容 —— 因为 title 是每块的身份标识<br>
+（章节标题，或者没标题时取首句，见 rag-guide 第 4.2 节）<br><br>
+题 #1「小鹅瘟怎么预防？」的 <code>expect_source_keywords = ["小鹅瘟", "鹅病防治"]</code><br>
+召回前 5 条 title：<br>
+&nbsp; 1. 小鹅瘟的防治&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ← <b>命中「小鹅瘟」</b> ✅<br>
+&nbsp; 2. 鹅病防治总论<br>
+&nbsp; 3. 育雏管理<br>
+&nbsp; …<br><br>
+→ <b>hit_at_5 = True</b>（第 1 条就命中了，后面不用看）
+</div>
+
+<div class="card tip">
+<h4>为什么是 @5 而不是 @1</h4>
+<p style="margin-bottom:0">因为下游拿到的是 top_k = 8 条，判官和生成都会看到它们。
+只要<b>相关的那块进了前 5</b>，系统就有机会答对。
+用 @1 太苛刻（检索排第 2 其实完全可用），用 @8 又太宽松。@5 是个折中。<br>
+<b>但注意 @K 的具体值要和 top_k 一起看</b> —— 如果 top_k 改成 3，那 @5 就失去意义了。</p>
+</div>
+
+<h3 id="m-mrr">4.2 MRR · 平均倒数排名</h3>
+
+<div class="metric">
+<h4>MRR (Mean Reciprocal Rank)</h4>
+<p><b>含义：</b>第一个「对的块」排在第几位的<b>倒数</b>，再对所有题求平均。它衡量「正确答案排得够不够靠前」。</p>
+<p><b>分母：<span class="ok">全部 20 题</span></b>（关键点！见下面）</p>
+<p style="margin-bottom:0"><b>代码：</b></p>
+<pre style="margin-bottom:0"><code># 单题：第一个相关块的 1-based 排位，没有则 0
+def _first_relevant_rank(titles, keywords):
+    if not keywords:
+        return 0
+    for i, t in enumerate(titles):
+        if any(_match_one(t, k) for k in keywords):
+            return i + 1
+    return 0
+
+# 聚合：只把 rank&gt;0 的取倒数，分母却是全部题数 n
+recips = [1.0 / r["first_relevant_rank"] for r in results if r["first_relevant_rank"] &gt; 0]
+mrr = sum(recips) / n</code></pre>
+</div>
+
+<h4>为什么用倒数，不用「平均排名」</h4>
+
+<div class="calc">
+「第一个相关块的平均排名」也能衡量，但它对位置差异不敏感：<br>
+&nbsp; 排第 1 和排第 2 → 平均 1.5&nbsp;&nbsp;&nbsp;&nbsp; 排第 9 和排第 10 → 平均 9.5<br><br>
+倒数则天然表达了「越靠后价值越低」：<br>
+&nbsp; 排第 1 → 1.00&nbsp;&nbsp;&nbsp; 排第 2 → 0.50&nbsp;&nbsp;&nbsp; 排第 3 → 0.33&nbsp;&nbsp;&nbsp; 排第 5 → 0.20&nbsp;&nbsp;&nbsp; 没命中 → 0<br><br>
+从第 1 掉到第 2 损失了 0.5，从第 9 掉到第 10 只损失 0.011 —— <em>这正是我们想要的敏感度</em>。
+</div>
+
+<div class="card bad">
+<h4>⚠ 最容易读错的一个点：absent 题会拉低 MRR</h4>
+<p>看代码：<code>if not keywords: return 0</code>。absent 题（库里没答案）的
+<code>expect_source_keywords</code> 是空数组，所以它们的 rank <b>恒为 0</b>，不贡献任何分子。</p>
+<p>但聚合时的分母是 <code>n = 20</code>（<b>所有题</b>），不是「有期望词的 15 题」。</p>
+<div class="calc">
+所以 MRR 最高只能到 <b>15/20 = 0.75</b>（假设 15 道非 absent 题全都排第 1）。<br><br>
+实测 <b>mrr = 0.65</b>，换算成「非 absent 题的平均倒排名」是：<br>
+&nbsp; 0.65 ÷ (15/20) = <b>0.867</b> —— 也就是说，在真该命中资料的那 15 题里，<br>
+&nbsp; 相关块平均排在第 <em>1/0.867 ≈ 1.15</em> 位。这才是真实水平。
+</div>
+<p style="margin-bottom:0"><b>结论</b>：看到 mrr = 0.65 不要觉得差 —— 要先做这个换算再判断。
+<b>读任何指标前，先确认分母。</b></p>
+</div>
+
+<h3 id="m-refusal">4.3 拒答正确率 · Refusal Accuracy</h3>
+
+<div class="metric">
+<h4>Refusal Accuracy</h4>
+<p><b>含义：</b>该拒答的题（<code>absent</code> 题型），系统是不是真的拒答了。</p>
+<p><b>分母：<span class="ok">只数 absent 题（5 道）</span></b></p>
+<p style="margin-bottom:0"><b>代码：</b></p>
+<pre style="margin-bottom:0"><code>if item["type"] == "absent":
+    refused_ok = refused          # absent 题：拒答了才算对
+else:
+    refused_ok = None             # 非 absent 题：拒答不算错（库里确实没答案的常态），不统计
+
+absent_total = total_by_type.get("absent", 0)
+absent_correct = sum(1 for r in results if r["type"] == "absent" and r["refused_ok"])
+refusal_acc = absent_correct / absent_total</code></pre>
+</div>
+
+<h4>怎么判断「拒答了」——一个重要的改进</h4>
+
+<div class="card bad">
+<h4>旧做法：硬编码字符串白名单</h4>
+<pre style="margin-bottom:8px"><code>_REFUSAL_MARKERS = ("知识库中暂无", "暂无相关资料")   # ❌ 太窄</code></pre>
+<p>模型换个说法就漏判。实测 4 种常见措辞里<b>只有 1 种能命中</b> ——
+比如「知识库中<b>没有</b>相关资料」因为写的是「没有」而不是「暂无」，被判成「没拒答」，
+<b>拒答正确率虚低</b>，你会以为系统乱答，其实是评分器认不出来。</p>
+<p style="margin-bottom:0"><b>这就是「评分器本身有 bug → 指标失真 → 误导优化方向」的典型案例。</b></p>
+</div>
+
+<pre><code># 改成：判据放宽到「知识库/资料 + 否定词 + 相关」的组合
+_REFUSAL_PATTERNS = (
+    re.compile(r"知识库[中里]?\s*(暂无|没有|不含|未收录|未找到|找不到|无)"),
+    re.compile(r"(暂无|没有|未|找不到|缺乏)(找到|发现)?\s*(相关|对应|匹配)(资料|内容|信息|答案|文档)"),
+    re.compile(r"(无法|不能)(回答|解答|答复)(此|该|这个)?问题"),
+    re.compile(r"(超出|不在)(知识库|资料|文档)(的)?(范围|覆盖)"),
+)</code></pre>
+
+<div class="card tip">
+<h4>改完必须跑负样本</h4>
+<p style="margin-bottom:0">放宽正则最容易误伤正常答案。必须验证这两句**仍然判 False**：</p>
+<pre style="margin-bottom:0"><code>「资料里没有提到鹅苗价格。」        → 仍判未拒答 ✅
+「小鹅瘟可用高免血清紧急预防。」    → 仍判未拒答 ✅</code></pre>
+</div>
+
+<h3 id="m-kw">4.4 关键字命中率 · kw_hit_rate</h3>
+
+<div class="metric">
+<h4>kw_hit_rate</h4>
+<p><b>含义：</b>生成的答案里，有没有出现期望词（<code>expect_answer_contains</code>）。</p>
+<p><b>分母：<span class="ok">只数「题库给了期望词」的题（15 道非 absent）</span></b></p>
+<p style="margin-bottom:0"><b>代码：</b></p>
+<pre style="margin-bottom:0"><code>kw_pool = [r for r in results if r["kw_hit"] is not None]   # absent 题的 kw_hit = None，排除
+kw_rate = sum(1 for r in kw_pool if r["kw_hit"]) / len(kw_pool)</code></pre>
+</div>
+
+<div class="calc">
+判定方式：<b>OR 语义</b>，期望词列表里<em>任意一项命中就算通过</em><br><br>
+题 #7 期望词：["粗蛋白", "贝壳粉", "产蛋期", "钙"]<br>
+答案：「种鹅产蛋期要把粗蛋白提高到 16%~18%，注意补充贝壳粉这类钙源」<br>
+→ 命中「粗蛋白」「贝壳粉」「产蛋期」「钙」四项 → <b>kw_hit = True</b><br><br>
+查看明细时 <code>kw_matched</code> 会记录<b>实际命中了哪几项</b>，方便回看。
+</div>
+
+<h3 id="m-support">4.5 支持率 / 平均置信度</h3>
+
+<div class="metric">
+<h4>support_rate · avg_confidence</h4>
+<p><b>含义：</b>生成后的自评（Self-RAG）认为「答案被资料支持」的题占比，以及平均置信度。</p>
+<p><b>分母：<span class="ok">只数「真的评过」的题</span></b>（自评开关关掉、或自评调用异常的题都不算）</p>
+<pre style="margin-bottom:0"><code>sc_pool = [r for r in results
+           if isinstance(r.get("selfcheck"), dict)
+           and r["selfcheck"].get("supported") is not None]
+support_rate = sum(1 for r in sc_pool if r["selfcheck"]["supported"]) / len(sc_pool)</code></pre>
+</div>
+
+<div class="kv">
+  <dt>support_rate</dt><dd>「答案有没有编造」的<b>整体健康度</b>。掉了说明生成开始脱离资料</dd>
+  <dt>avg_confidence</dt><dd>自评给出的平均可信度。对齐需求文档里「答案置信度 &gt;0.65」的可验收口径</dd>
+</div>
+
+<div class="card warn">
+<h4>avg_confidence 的定位：展示指标，不触发动作</h4>
+<p style="margin-bottom:0">代码里只有 <code>supported = false</code> 才会触发「部分回答」提示。
+<code>min_confidence = 0.65</code> <b>不单独触发</b>任何事，它留给看板做「低置信度占比」统计用。
+原因：<code>supported</code> 已经是综合判断，再加一道阈值容易误伤好答案。</p>
+</div>
+
+<h3 id="m-loop">4.6 循环次数分布 · loop_dist</h3>
+
+<div class="metric">
+<h4>loop_dist</h4>
+<p><b>含义：</b>每题改写重试了几轮（<code>attempts</code>）的分布。比如 <code>{0: 19, 1: 1}</code> 表示 19 题一次就过、1 题改写了一轮。</p>
+<p><b>分母：</b>所有题（按 attempts 分组计数）</p>
+<pre style="margin-bottom:0"><code>loop_dist = {}
+for r in results:
+    a = r.get("attempts", 0)
+    loop_dist[a] = loop_dist.get(a, 0) + 1</code></pre>
+</div>
+
+<div class="card tip">
+<h4>这个指标的特殊价值：它是「线上到底绕了几圈」的唯一观测口</h4>
+<p>其他指标量的是「结果好不好」，<code>loop_dist</code> 量的是<b>「过程绕了多少弯路」</b>——</p>
+<ul style="margin-bottom:0">
+  <li>大量题停在 <b>0</b> → 检索健康，一次命中</li>
+  <li>大量题停在 <b>3</b>（上限）→ <b>检索有问题</b>，或者「库外题没被及时短路」，用户正在白等十几秒</li>
+</ul>
+</div>
+
+<div class="calc">
+实测分布：<em>{0: 19, 1: 1}</em><br><br>
+含义：20 题里 19 题一次通过，只有 1 题改写了一次。<br>
+<b>没有任何题跑到 3 轮</b> —— 说明「弱块全剔就早退」的短路修复生效了<br>
+（修复前有题目跑满 attempt=3，等于白等十几秒）。
+</div>
+
+<div class="card warn">
+<h4>为了让 loop_dist 可信，评测必须和线上「同口径早退」</h4>
+<p style="margin-bottom:0"><code>eval.py</code> 里专门复刻了 <code>engine._filter_weak_hits()</code> 和早退逻辑，
+注释写得很直白：「评测必须同步早退，否则 attempts / loop_dist 不再反映线上表现 ——
+<b>而这两个指标正是『线上到底改写了几个来回』的唯一观测口</b>。」
+这就是「评分口径必须与线上一致」的一个具体体现。</p>
+</div>
+
+<h3>4.7 还有一个：平均耗时</h3>
+
+<p><code>avg_elapsed_ms</code> = 所有题耗时的平均值（毫秒）。它是个<b>副作用指标</b>：
+检索或 LLM 调用变慢时它会先报警，是排查性能问题的第一手信号。</p>
+
+<hr class="soft">
+
+<h2 id="run" class="anchor">5. 怎么跑一次评测</h2>
+
+<p><span class="tag file">代码位置</span><code>backend/app/api/evaluation.py</code></p>
+
+<h3>5.1 三种跑法</h3>
+
+<table>
+<tr><th style="width:150px">方式</th><th style="width:220px">怎么做</th><th>适合</th></tr>
+<tr>
+  <td><b>管理端界面</b><br>（推荐）</td>
+  <td>管理后台 → 评测页 → 「跑一次评测」</td>
+  <td>日常用。能在页面看趋势、逐题明细、来源</td>
+</tr>
+<tr>
+  <td><b>HTTP 接口</b></td>
+  <td><code>POST /api/eval/run</code>（需 admin）</td>
+  <td>脚本化 / 定时任务</td>
+</tr>
+<tr>
+  <td><b>直调 Python</b></td>
+  <td>见下面代码</td>
+  <td>调试单题，<b>不用起服务</b></td>
+</tr>
+</table>
+
+<h3>5.2 四个接口</h3>
+
+<table>
+<tr><th style="width:250px">接口</th><th>作用</th></tr>
+<tr><td><code>POST /api/eval/run</code></td><td>起一次评测，立即返回 <code>run_id</code>（后台线程跑）</td></tr>
+<tr><td><code>GET /api/eval/runs?domain=goose</code></td><td>历次评测列表（<b>趋势图数据源</b>）</td></tr>
+<tr><td><code>GET /api/eval/runs/latest</code></td><td>最近一次（含 running 中的 —— 前端靠它轮询进度）</td></tr>
+<tr><td><code>GET /api/eval/runs/{id}</code></td><td>某次的逐题明细（答案全文、来源、判分、耗时）</td></tr>
+</table>
+
+<h3>5.3 为什么要放后台线程跑</h3>
+
+<div class="card">
+<h4>因为跑分是「同步阻塞 + 很慢」的</h4>
+<p>20 道题，每题要多次 LLM 调用（判官 / 生成 / 自评，可能还有改写）——
+<b>整场大约几分钟</b>。如果做成同步接口，前端会一直转圈直到超时。</p>
+<p style="margin-bottom:0">所以：接口立刻返回 <code>run_id</code>，真正的工作丢给后台线程；
+前端<b>轮询 <code>runs/latest</code></b> 的 <code>status</code> 和 <code>progress</code>（如 <code>"8/20"</code>）显示进度。</p>
+</div>
+
+<pre><code>def _worker(run_id, domain):
+    db = SessionLocal()                       # 线程内自建 DB 会话（请求早结束了）
+    try:
+        items = evalcore.load_evalset()
+        for i, item in enumerate(items):
+            try:
+                r = evalcore.run_one(domain, item)
+            except Exception as e:            # 单题挂了不拖垮整场：记 0 分继续
+                r = {...默认空结果...}
+            db.add(EvaluationDetail(...))     # 每题落明细
+            run.progress = f"{i+1}/{total}"   # 进度实时落库
+            db.commit()
+        agg = evalcore.aggregate(results)
+        ...                                   # 聚合写总指标
+    except Exception as e:
+        run.status = "failed"; run.error = ...  # 任何异常都标 failed，不让前端卡在 running
+    finally:
+        db.close(); _run_lock.release()</code></pre>
+
+<div class="card warn">
+<h4>两个细节值得注意</h4>
+<ul style="margin-bottom:0">
+  <li><b>单题失败不影响整场</b>：某一题 LLM 报错，就记一条空结果（全 0 分）继续跑下一题，
+      而不是整场 fail。<b>否则一次网络抖动就白跑几分钟。</b></li>
+  <li><b>模块级锁 + 409</b>：<code>_run_lock</code> 保证同一时刻只有一个评测在跑，
+      重复点「开始」返回 <code>409 已有评测正在运行</code>。<b>防误点连发烧 token。</b></li>
+</ul>
+</div>
+
+<h3>5.4 不开服务调试单题（最实用）</h3>
+
+<pre><code>from app.core import eval as evalcore
+
+items = evalcore.load_evalset()
+item = [x for x in items if x["id"] == 20][0]     # 只跑第 20 题
+
+r = evalcore.run_one("goose", item)
+print("问：", r["question"])
+print("答：", r["answer"][:300])
+print("召回块：", [s["title"] for s in r["sources"]])
+print("命中@5：", r["hit_at_5"], " 首相关排名：", r["first_relevant_rank"])
+print("期望词命中：", r["kw_matched"])
+print("判官：", r["judge"])
+print("改写轮数：", r["attempts"])
+
+# 只看聚合
+print(evalcore.aggregate([evalcore.run_one("goose", it) for it in items[:5]]))</code></pre>
+
+<p><b>这是排查单题最有效的方式</b> —— 一条命令拿到「召回什么、判官怎么看、答案是什么」的全部中间态。</p>
+
+<hr class="soft">
+
+<h2 id="read" class="anchor">6. ★ 怎么读结果</h2>
+
+<p>光有数字不会读，等于白跑。这一节讲怎么从 6 个数字定位到<b>具体是哪里坏了</b>。</p>
+
+<h3>6.1 先看整体：六个数字的正常区间</h3>
+
+<table>
+<tr><th style="width:160px">指标</th><th style="width:110px">实测值</th><th>怎么读</th></tr>
+<tr><td>hit_rate_at_5</td><td>0.65</td><td>20 题里 13 题命中。absent 题（5 道）正常为 0，所以换算成非 absent 是 13/15 ≈ <b>0.87</b></td></tr>
+<tr><td>mrr</td><td>0.65</td><td>分母是 20，最高只能到 0.75。换算成非 absent 是 <b>0.867</b>（相关块平均排第 1.15 位）</td></tr>
+<tr><td>refusal_accuracy</td><td>1.0</td><td>5 道库外题全部正确拒答 —— <b>边界感满分</b></td></tr>
+<tr><td>kw_hit_rate</td><td>0.8667</td><td>15 道有期望词的题里 13 道命中</td></tr>
+<tr><td>support_rate</td><td>0.7857</td><td>评过的题里约 79% 被判定「答案有资料支撑」</td></tr>
+<tr><td>avg_confidence</td><td>0.8607</td><td>超过需求里「&gt;0.65」的可验收线</td></tr>
+</table>
+
+<h3>6.2 关键：用 by_type 定位「哪一类题在掉分」</h3>
+
+<p><code>aggregate()</code> 会按题型再算一遍命中情况：</p>
+
+<pre><code>"by_type": {
+  "direct":     {"total": 5, "hit5": 4, "kw_hit": 4, "kw_total": 5},
+  "colloquial": {"total": 5, "hit5": 3, "kw_hit": 3, "kw_total": 5},
+  ...
+}</code></pre>
+
+<div class="card tip">
+<h4>定位表：哪一类掉分 → 说明什么</h4>
+<table style="margin-bottom:0">
+<tr><th style="width:150px">掉分的类型</th><th>病因方向</th><th>先查什么</th></tr>
+<tr><td><code>direct</code> 直球题</td><td>基础链路坏了，或者资料根本没入库</td><td>资料是否 <code>approved</code>；min_score 是不是太高</td></tr>
+<tr><td><code>colloquial</code> 口语题</td><td><b>语义检索</b>能力不足，或判官太严</td><td>向量通道召回质量；判官 relevance 阈值</td></tr>
+<tr><td><code>absent</code> 库外题</td><td>边界感失守（乱答），或拒答话术没被识别</td><td>min_score / min_hit_score；<code>_REFUSAL_PATTERNS</code></td></tr>
+<tr><td><code>multi-turn</code> 多轮题</td><td><b>指代消解</b>失败（问法没补全，检索跑去别的主题）</td><td>先单独跑这道题看 <code>active_query</code> 补成了什么</td></tr>
+</table>
+</div>
+
+<h3>6.3 三个指标的组合诊断法</h3>
+
+<div class="calc">
+<b>情形 A</b>：hit5 高，kw_hit 低<br>
+&nbsp; → 检索找对了资料，但<b>答案里没写出来</b> → 问题在生成或判官（弱块剔太多？prompt 没引导好？）<br><br>
+<b>情形 B</b>：hit5 低，kw_hit 低<br>
+&nbsp; → <b>检索就没找到</b> → 问题在检索侧（切块太大 / 领域词没进词典 / min_score 太高）<br><br>
+<b>情形 C</b>：hit5 高，kw_hit 高，但 support_rate 低<br>
+&nbsp; → 答案看起来对，但<b>自评认为有编造</b> → 检查生成 prompt 有没有「只依据资料」的强约束<br><br>
+<b>情形 D</b>：loop_dist 大量落在 3<br>
+&nbsp; → 检索反复不达标 → <b>库外题没被短路</b>，或阈值定得不合理
+</div>
+
+<h3>6.4 逐题明细：最有力的证据</h3>
+
+<p><code>GET /api/eval/runs/{id}</code> 返回每题的：<b>答案全文、召回来源（title + score）、判官打分、
+自评结果、命中情况、改写轮数、耗时</b>。</p>
+
+<p>看到某题分数不对时，直接翻这道题的明细，能回答三个问题：</p>
+<ol>
+  <li><b>召回对不对？</b>看 <code>sources</code> 的 title —— 想要的块在不在里面、排第几、score 多少</li>
+  <li><b>判官怎么判的？</b>看 <code>judge.relevant / coverage / passed</code></li>
+  <li><b>答案是啥？</b>看 <code>answer</code> 全文，再对照 <code>kw_matched</code>（实际命中了哪些期望词）</li>
+</ol>
+
+<hr class="soft">
+
+<h2 id="scope" class="anchor">7. 口径差异：线上 ≠ 评测（最容易读错的一节）</h2>
+
+<div class="card bad">
+<h4>先说结论</h4>
+<p style="margin-bottom:0">线上引擎在知识库无命中时会走 <b>Tavily 联网搜索兜底</b>；
+<b>评测刻意不接联网</b>。所以同一个「库外问题」，在两边走的是<b>完全不同的路径</b>。</p>
+</div>
+
+<h3>7.1 两条路径的对比</h3>
+
+<table>
+<tr><th style="width:110px">环节</th><th style="width:280px">线上（用户真实体验）</th><th>评测（跑分）</th></tr>
+<tr><td><b>库外问题</b></td><td>检索空 → <b>联网搜索</b> → 搜到了就用网络资料回答</td><td>检索空 → 直接进生成 → <b>输出拒答文案</b></td></tr>
+<tr><td><b>用户看到</b></td><td>一段答案 + 「来自网络，请谨慎辨别」的提示</td><td>（没有用户，只有一条被记下的答案文本）</td></tr>
+<tr><td><b>不联网时</b></td><td>也走拒答（和评测一致）</td><td>—</td></tr>
+</table>
+
+<div class="calc">
+同一道 absent 题「鹅肉怎么做菜比较常见？」<br><br>
+<b>线上</b>：检索空 → Tavily 搜到菜谱 → 生成一段红烧鹅、卤鹅的做法 → 用户拿到答案<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; → <em>用户几乎看不到拒答</em><br><br>
+<b>评测</b>：检索空 → 直接生成 → 「知识库中暂无相关资料…」<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; → 命中拒答正则 → <b>refusal_accuracy 记 1 分</b>
+</div>
+
+<h3>7.2 所以 refusal_accuracy = 1.0 该怎么解读</h3>
+
+<div class="card warn">
+<h4>它的正确含义</h4>
+<p><b>「知识库的<b>覆盖边界</b>划得准不准」</b> —— 该拒的题系统确实判断出「库里没有」，
+没有硬编答案。这是一个<b>能力验证</b>：证明「弱块剔除 + 诚实拒答」这条链路是通的。</p>
+</div>
+
+<div class="card bad">
+<h4>它的错误解读（一定要避免）</h4>
+<p style="margin-bottom:0">❌「线上用户遇到拒答的比例」 —— <b>不是</b>。
+线上这些题会被联网接管，用户看不到拒答。<br>
+❌「我们的系统有一半问题答不了」 —— <b>不是</b>。这是评测口径下的数字，不代表线上体验。</p>
+</div>
+
+<h3>7.3 评测代码里写死的那句注释</h3>
+
+<pre><code>**刻意不接联网搜索**：引擎(engine.ask_stream)在知识库无命中时会走 Tavily 联网兜底，
+评测不接 —— 评测要量的是「知识库本身」的检索与作答质量，混进网络结果就不是这个数了。
+因此线上与评测的口径差异必须清楚，别混着解读：
+  - 线上：absent 题会被联网兜底接管，用户通常**看不到**拒答
+  - 评测：absent 题必然走到拒答，量的是「知识库覆盖边界划得准不准」
+  换言之 refusal_accuracy 是**离线口径**，不代表线上用户遇到拒答的比例。</code></pre>
+
+<div class="card tip">
+<h4>推广成一条通用原则</h4>
+<p style="margin-bottom:0"><b>评测环境必须是「可控的」，最好也是「可解释的」。</b>
+一旦引入外部不可控因素（网络、第三方 API、时间相关数据），
+指标就会混进噪声 —— 你今天跑 0.9、明天跑 0.6，却不知道是系统变了还是网上的东西变了。<br>
+所以宁可让评测「不完整」（覆盖不到联网路径），也要保证它「可比较」（两次跑的条件完全一致）。</p>
+</div>
+
+<hr class="soft">
+
+<h2 id="cases" class="anchor">8. 三个真实案例复盘</h2>
+
+<p>这三个都是本项目真实发生过的，每一个都演示了「评测怎么帮我们发现平时看不见的问题」。</p>
+
+<h3>案例一：#20 从「假通过」变成「真失败」</h3>
+
+<div class="card">
+<h4>背景</h4>
+<div class="calc">
+history：[{q:"小鹅孵化需要啥条件？", a:"机器孵化需要控温控湿，每天翻蛋四到六次。"}]<br>
+question：「<b>温度具体怎么设？</b>」<br>
+知识库正确答案：一至七天 38.1℃ / 八至二十八天 37.8℃ / 出雏期 37.2℃
+</div>
+<p>实际发生了什么：<code>contextualize</code> <b>没能把问法补全</b>（<code>active_query</code> 原样返回），
+于是检索按「温度」这个泛词跑去匹配了<b>育雏温度</b>段（28~30℃），答了一个<b>完全错的</b>答案。</p>
+</div>
+
+<div class="card bad">
+<h4>改动前：这个错答案居然「通过」了</h4>
+<p style="margin-bottom:0">旧期望词是 <code>["三十八","37","温度"]</code>，其中「<b>温度</b>」是个泛词 ——
+无论答的是孵化温度还是育雏温度，这个词都会出现。于是这道题<b>一直是「通过」的</b>，
+<b>假阳性把真实缺陷盖住了。</b></p>
+</div>
+
+<div class="card tip">
+<h4>改动后：判失败，但这是「评测变诚实了」</h4>
+<p>新期望词去掉泛词，只留真正的两个数：<code>["re:三十[七八]","re:3[78](\\.\\d)?"]</code>。
+育雏温度的答案里没有 37/38，所以判失败。</p>
+<p style="margin-bottom:0"><b>分数变差了，但系统其实一点没变 —— 是尺子变准了。</b>
+这就是「修评测器」的价值：它把一个被掩盖的缺陷暴露出来，后续才可能被修复。</p>
+</div>
+
+<p><b>顺带暴露的真实缺陷</b>：多轮指代消解在「温度」这类泛话题上失败 ——
+因为用户那句话里<b>一个指代词都没有</b>，缺的是「对象」而不是「代词」。
+修复方式是改提示词，要求处理<b>省略主语</b>并给出判别标准（详见 <code>rag-guide.html</code> 13.2 节）。</p>
+
+<h3>案例二：库外问题白跑 3 轮，白等十几秒</h3>
+
+<div class="card">
+<h4>症状</h4>
+<p>问一句明显在库外的话（「jev模型是干嘛的能干嘛呢」），系统要花<b>十几秒</b>才回复。</p>
+</div>
+
+<div class="card bad">
+<h4>根因链（一条完整的因果链）</h4>
+<ol style="margin-bottom:0">
+  <li>BM25 分词后留下了「是 / 能 / 干嘛 / 呢」这些<b>虚词</b></li>
+  <li>虚词在任何中文文本里都能匹配 → BM25 召回满 top_k 条垃圾</li>
+  <li>BM25 分数被<b>归一化到 1.0</b> → 看起来「有结果」</li>
+  <li>引擎的「空检索短路」判断 <code>hits</code> 非空 → <b>不短路</b></li>
+  <li>白跑满 3 轮 judge + rewrite（实测 11 个思考步骤）</li>
+  <li>最后才掉到联网兜底 → 用户白等十几秒</li>
+</ol>
+</div>
+
+<div class="card tip">
+<h4>修复与验证</h4>
+<p>加中文停用词表过滤虚词后，库外问题 BM25 召回从 <b>8 条 → 0 条</b>，
+空检索短路恢复，「弱块全剔就早退」也补上了。</p>
+<p style="margin-bottom:0"><b>怎么验证修好了？看 <code>loop_dist</code>：</b>
+修复前有题目的 attempts 停在 3；修复后实测 <code>{0: 19, 1: 1}</code> ——
+<b>再没有任何题跑满 3 轮</b>。这就是「用指标证明改动有效」的范例。</p>
+</div>
+
+<h3>案例三：评测里的「不稳定题」</h3>
+
+<div class="card warn">
+<h4>症状</h4>
+<p style="margin-bottom:0">第 18 题表现不稳定：全量跑 20 题时 kw 判定为 False，但单独跑这一题是 True。</p>
+</div>
+
+<div class="card">
+<h4>定性：已知噪声，不是 bug</h4>
+<p style="margin-bottom:0">原因是 LLM 的非确定性导致判官打分漂移 —— 同一份资料，
+在全量跑和单跑时判官给出的分数略有不同，跨过/没跨过阈值，结果就变了。
+<b>这不是本次改动引入的问题，而是这类系统固有的噪声。</b></p>
+</div>
+
+<div class="card tip">
+<h4>遇到不稳定题该怎么处理</h4>
+<ol style="margin-bottom:0">
+  <li><b>先确认是不是噪声</b>：同一版本连续跑 2~3 次，看这道题是不是每次都不同。
+      如果每次都不同 → 是噪声；如果稳定失败/通过 → 是真问题。</li>
+  <li><b>不要为了「让它稳定通过」去改期望词</b> —— 那是粉饰指标，不是修系统。</li>
+  <li><b>接受一定比例的噪声</b>：20 题的样本量本来就小，单题的抖动会明显影响总分。
+      所以看指标要<b>看趋势</b>（连续几次跑的平均），不要盯单次。</li>
+</ol>
+</div>
+
+<hr class="soft">
+
+<h2 id="maintain" class="anchor">9. 维护手册</h2>
+
+<h3>9.1 怎么加一道新题</h3>
+
+<ol>
+  <li><b>先在知识库里找依据。</b>把你打算问的问题，在
+      <code>domains/goose/knowledge/goose_knowledge.md</code> 里找到对应段落。
+      <b>找不到 → 这题应该出成 <code>absent</code> 型</b>，否则就是违反铁律四。</li>
+  <li><b>写 <code>expect_answer_contains</code>：</b>从段落里挑<b>有判别力</b>的词（专名、数字+单位、带限定语的术语），
+      数字一律用 <code>re:</code> 正则。</li>
+  <li><b>写 <code>expect_source_keywords</code>：</b>写这段内容所在章节的标题词 ——
+      它的作用是「判断有没有召回对的块」，所以应该是<b>标题里真实存在的词</b>。</li>
+  <li><b>加注释写依据</b>：把知识库原文那句抄在注释里（现有 20 题都这么做），方便后人核对。</li>
+  <li><b>单跑一遍验证</b>：<code>evalcore.run_one("goose", item)</code>，确认
+      ① 正确答案能通过 ② 故意写个错答案<b>不能</b>通过。</li>
+</ol>
+
+<div class="card tip">
+<h4>第 5 步的「反向验证」是必须的</h4>
+<p style="margin-bottom:0">只验证「正确答案能过」是不够的 —— 因为 OR 语义 + 泛词会<b>让所有答案都过</b>。
+必须再构造一个<b>错误答案</b>（比如把数字改掉、把主题答偏），确认它被判 False。
+<b>这一步才是真正在测「判别力」。</b></p>
+</div>
+
+<h3>9.2 题型配比建议</h3>
+
+<p>现有是 <b>5/5/5/5</b>。如果要扩题，建议保持四类<b>大致均衡</b>，并且：</p>
+
+<table>
+<tr><th style="width:130px">题型</th><th>扩题时要覆盖的变体</th></tr>
+<tr><td>direct</td><td>不同章节（病防治 / 饲养 / 孵化 / 品种 / 经济效益）各出一题，别集中在一章</td></tr>
+<tr><td>colloquial</td><td>方言词、错别字、省略句、啰嗦的长句 —— 模拟真实用户输入</td></tr>
+<tr><td>absent</td><td><b>「近库题」最值得加</b>：话题沾边但库里确实没有（比如「鹅蛋营养成分」话题很近但没写），
+    这种题最能测出「边界感」是否精准</td></tr>
+<tr><td>multi-turn</td><td>① 有「它/这个」代词 ② <b>完全没有代词但缺对象</b>（如案例一）③ 指代跨越 2 轮以上</td></tr>
+</table>
+
+<h3>9.3 改题的红线</h3>
+
+<div class="card bad">
+<h4>三条不能碰的红线</h4>
+<ol style="margin-bottom:0">
+  <li><b>不能为了「让分数好看」改期望词。</b>分数掉了要先查系统，而不是先改尺子。
+      如果最终确认是<b>尺子错了</b>（像第 9 题的狮头鹅），那要写清理由和依据再改。</li>
+  <li><b>不能删掉跑不过的题。</b>跑不过的题恰好是最有价值的题 —— 它们是待办缺陷清单。</li>
+  <li><b>不能只改题库不记录。</b>每次改题都应在 commit message 里说明「为什么改」，
+      否则后人看到分数跳变会以为系统坏了。</li>
+</ol>
+</div>
+
+<h3>9.4 防回归的正确流程</h3>
+
+<div class="flow horiz">
+  <div class="node">① 改前跑一次<br><small>存基线数字</small></div>
+  <div class="arrow s">→</div>
+  <div class="node">② 改代码 / 配置</div>
+  <div class="arrow s">→</div>
+  <div class="node dark">③ 改后再跑一次</div>
+  <div class="arrow s">→</div>
+  <div class="node dark">④ 逐指标对比</div>
+  <div class="arrow s">→</div>
+  <div class="node warn">⑤ 有指标掉了？<br><small>定位到具体哪几题</small></div>
+</div>
+
+<div class="card warn">
+<h4>「总分涨了」不等于「改对了」</h4>
+<p style="margin-bottom:0">总分涨了但某一类题掉了，可能是<b>用一类题的收益换走了另一类题的损失</b>。
+所以每次都要<b>逐个指标 + 按题型</b>看，而不是只看总分。
+比如把判官阈值调松：kw_hit_rate 涨了，但 refusal_accuracy 可能掉到 0.6 —— 这笔买卖是赚是亏，得看业务取舍。</p>
+</div>
+
+<hr class="soft">
+
+<h2 id="limits" class="anchor">10. 已知局限与演进</h2>
+
+<h3>10.1 现在的局限（要如实知道）</h3>
+
+<table>
+<tr><th style="width:200px">局限</th><th>说明</th><th>影响</th></tr>
+<tr>
+  <td><b>样本量小</b></td>
+  <td>只有 20 题，单题抖动（LLM 噪声）会明显影响总分</td>
+  <td>看趋势不看单次；扩题能缓解</td>
+</tr>
+<tr>
+  <td><b>只有单领域题库</b></td>
+  <td><code>golden.yaml</code> 全是鹅养殖的题，student 域没有自己的题库</td>
+  <td>换领域要重出一套题</td>
+</tr>
+<tr>
+  <td><b>判分靠词匹配</b></td>
+  <td>不判断语义等价，所以必须靠正则抄写来弥补</td>
+  <td>写期望词的人工成本高</td>
+</tr>
+<tr>
+  <td><b>不覆盖联网路径</b></td>
+  <td>刻意不接联网（第 7 节）</td>
+  <td>网络兜底的质量没有量化手段</td>
+</tr>
+<tr>
+  <td><b>不覆盖多模态</b></td>
+  <td><code>run_one()</code> 里 <code>images: []</code> 是写死的空数组</td>
+  <td>图片转写（vision）链路没有评测</td>
+</tr>
+<tr>
+  <td><b>没有「人工评分」对照</b></td>
+  <td>全靠自动指标，没人复核过「系统答的到底算不算好」</td>
+  <td>可能整片指标都偏乐观</td>
+</tr>
+</table>
+
+<h3>10.2 可选的演进方向</h3>
+
+<table>
+<tr><th style="width:40px">优先</th><th style="width:190px">做法</th><th>解决什么</th></tr>
+<tr><td>高</td><td>扩题到 50~100 道，四类均衡</td><td>降低单题噪声的影响，让总分更可信</td></tr>
+<tr><td>高</td><td>把「有/无期望词」从二元改成<b>命中几个</b>（部分分）</td><td>量出「答对了一半」这种中间状态，比 0/1 更细</td></tr>
+<tr><td>中</td><td>引入 <b>LLM 裁判</b>做语义判分（只在词匹配失败时兜底调用）</td><td>免掉正则的手写成本，同时减少假阴性</td></tr>
+<tr><td>中</td><td>给 student 域补一套题库</td><td>让「换领域」也有质量保障</td></tr>
+<tr><td>中</td><td>加多模态题（带图片、走 vision 链路）</td><td>覆盖目前完全没测的那条路</td></tr>
+<tr><td>低</td><td>上线「答案人工抽样复核」流程</td><td>给自动指标提供一个人工对照</td></tr>
+<tr><td>低</td><td>评测对接到 CI：每次 push 自动跑小样本（5 题）</td><td>更早发现回归</td></tr>
+</table>
+
+<div class="card tip">
+<h4>如果只能做一件事</h4>
+<p style="margin-bottom:0"><b>扩题。</b>20 题的样本量太小 —— 单题波动会显著影响总分，
+让「改前 vs 改后」的对比变得不可靠。先到 50 道，评测的可信度会有质的提升。</p>
+</div>
+
+<hr class="soft">
+
+<h2 id="cheat" class="anchor">11. 速查表</h2>
+
+<h3>六指标速查（含分母）</h3>
+<table>
+<tr><th style="width:170px">指标</th><th style="width:160px">分母</th><th>一看就懂</th></tr>
+<tr><td><code>hit_rate_at_5</code></td><td><b>全部题</b>（20）</td><td>前 5 条召回里有没有对的块（只看有无）</td></tr>
+<tr><td><code>mrr</code></td><td><b>全部题</b>（20）</td><td>第一个对的块排多前（取倒数）</td></tr>
+<tr><td><code>refusal_accuracy</code></td><td>只数 <code>absent</code>（5）</td><td>库外题有没有老实拒答</td></tr>
+<tr><td><code>kw_hit_rate</code></td><td>只数有期望词的（15）</td><td>答案里有没有关键信息</td></tr>
+<tr><td><code>support_rate</code></td><td>只数评过的</td><td>答案有没有被资料支持</td></tr>
+<tr><td><code>avg_confidence</code></td><td>只数评过的</td><td>自评平均可信度</td></tr>
+</table>
+
+<h3>文件速查</h3>
+<table>
+<tr><th style="width:290px">文件</th><th>作用</th></tr>
+<tr><td><code>backend/tests/evalset/golden.yaml</code></td><td>黄金题库（20 题 + 四条铁律注释）</td></tr>
+<tr><td><code>backend/app/core/eval.py</code></td><td>跑分逻辑：单题 <code>run_one()</code> + 聚合 <code>aggregate()</code></td></tr>
+<tr><td><code>backend/app/api/evaluation.py</code></td><td>4 个接口 + 后台线程 + 进度落库</td></tr>
+<tr><td><code>backend/app/models/evaluation.py</code></td><td>两张表：<code>evaluation_runs</code>（总指标）/ <code>evaluation_details</code>（逐题）</td></tr>
+</table>
+
+<h3>常用命令</h3>
+<pre><code># 跑单题（推荐，不用起服务）
+python -c "
+from app.core import eval as e
+items = e.load_evalset()
+r = e.run_one('goose', items[19])
+print(r['answer'][:200]); print(r['kw_matched'], r['judge'], r['attempts'])
+"
+
+# 起一次完整评测（需要 admin token）
+curl -X POST http://localhost:8000/api/eval/run -H "Content-Type: application/json" \
+     -d '{"domain":"goose"}'
+
+# 看最近一次
+curl http://localhost:8000/api/eval/runs/latest?domain=goose</code></pre>
+
+<h3>写期望词的四条铁律（浓缩版）</h3>
+<div class="card warn">
+<ol style="margin-bottom:0">
+  <li><b>判别力</b>：答对了才会出现、答偏了不会出现（因为判定是 OR 语义，一个泛词就能放水）</li>
+  <li><b>数字用正则</b>：<code>re:</code> 前缀，同时表达「数字 + 单位/范围」，别写字面量</li>
+  <li><b>禁泛词</b>：饲料 / 产蛋 / 温度 / 消毒 这类必现词等于没判</li>
+  <li><b>以 KB 原文为依据</b>：评的是「知识库答得对不对」，不是「模型常识对不对」</li>
+</ol>
+</div>
+
+<hr class="soft">
+
+<div class="foot">
+<p><b>评测集教学手册</b> · 归属：M6 + 评测线</p>
+<p>配套文档：<br>
+· <code>docs/rag-guide.html</code> —— RAG 全流程与名词扫盲（<b>建议先读这份</b>，能看懂指标在量什么）<br>
+· <code>docs/m2-pipeline-guide.html</code> —— 文档管线<br>
+· <code>docs/m3-engine-guide.html</code> —— 问答引擎</p>
+<p>对应源码：<code>backend/app/core/eval.py</code>、<code>backend/tests/evalset/golden.yaml</code>、
+<code>backend/app/api/evaluation.py</code></p>
+</div>
+
+</div>
+</body>
+</html>
+
+

@@ -1,0 +1,91 @@
+/* ===== 管理页共享控件 =====
+ * .ghost-btn / .op 此前在四个管理视图各抄一份，收到这里做唯一出处。
+ * 全局类（main.js 引入），页面 scoped 样式里不要再定义同名类。
+ */
+
+/* 次级按钮：刷新等轻操作 */
+.ghost-btn {
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  font-size: .82rem;
+  color: var(--muted);
+  cursor: pointer;
+  transition: box-shadow .18s ease, color .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+.ghost-btn:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--accent-line);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.ghost-btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* 分段切换（域切换 / 看板 tab）——两个视图共用 */
+.seg {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--line-soft);
+}
+
+.seg-btn {
+  padding: 7px 18px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: .84rem;
+  color: var(--muted);
+  cursor: pointer;
+  transition: .16s;
+}
+
+.seg-btn.on {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  font-weight: 600;
+}
+
+/* 行内操作按钮（列表行右侧一排） */
+.op {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: .8rem;
+  color: var(--muted);
+  cursor: pointer;
+  transition: .15s;
+}
+
+.op:hover:not(:disabled) {
+  background: var(--line-soft);
+  color: var(--ink);
+}
+
+.op.primary {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.op.primary:hover:not(:disabled) {
+  background: var(--accent-mist);
+}
+
+.op.danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.op:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}

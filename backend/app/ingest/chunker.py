@@ -15,6 +15,20 @@ def _is_heading(line: str) -> bool:
     return line.startswith("#")
 
 
+def _first_sentence(text: str, max_len: int = 20) -> str:
+    """从文本里取第一句作块标题兜底（无 # 标题时用）。
+
+    优先取第一个句读分隔符（。！？换行）之前的短句；找不到就整体截断。
+    docx 纯文本转换后没有 # 章节，靠这里给每块一个可读标题，方便检索展示。
+    """
+    for marker in ("。", "！", "？", "\n"):
+        idx = text.find(marker)
+        if idx != -1:
+            seg = text[: idx + 1].strip()
+            return seg[:max_len]
+    return text[:max_len].strip()
+
+
 def _split_long(para: str, max_chars: int, overlap: int) -> list[str]:
     """把超过 max_chars 的段落尽量在句子边界打断成多块，块间 overlap 字重叠。
 
@@ -50,7 +64,10 @@ def chunk_text(text: str, max_chars: int = MAX_CHARS, overlap: int = OVERLAP) ->
     def flush_chunk():
         nonlocal buf
         if buf.strip():
-            chunks.append({"title": title, "text": buf.strip()})
+            # 无 # 标题（docx 纯文本）时 title 为空，用块首句作题兜底，
+            # 保证每块都有可读标题，检索展示/来源引用不至于空白。
+            block_title = title or _first_sentence(buf)
+            chunks.append({"title": block_title, "text": buf.strip()})
 
     def emit_paragraph():
         """把挂起的 para 合并进 buf；buf 装不下就先切块，再留 overlap 尾巴。"""
@@ -62,7 +79,9 @@ def chunk_text(text: str, max_chars: int = MAX_CHARS, overlap: int = OVERLAP) ->
         if len(paragraph) > max_chars:          # 单段超长：单独拆成多块
             flush_chunk()
             for sub in _split_long(paragraph, max_chars, overlap):
-                chunks.append({"title": title, "text": sub})
+                # 子块 title 同样兜底：有章节用章节，没有用该子块首句
+                block_title = title or _first_sentence(sub)
+                chunks.append({"title": block_title, "text": sub})
             return
         if len(buf) + len(paragraph) + 1 > max_chars:
             flush_chunk()

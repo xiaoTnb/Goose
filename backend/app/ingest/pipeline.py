@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import chromadb
+from dotenv import load_dotenv
 
 from app.domains.config import load_domain
 from app.ingest import chunker, parser
@@ -19,7 +20,12 @@ from app.ingest import chunker, parser
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _VECTOR_DIR = _PROJECT_ROOT / "store"             # ChromaDB 本地持久化目录
 
+# 仓库根 .env（DASHSCOPE_API_KEY 等）。_embed 走 dashscope 原生 API 需要 key，
+# 这里自加载，保证入库脚本独立运行也能拿到 key（与 llm.py 同口径）。
+load_dotenv(Path(__file__).resolve().parents[3] / ".env")
+
 EMBED_MODEL = "text-embedding-v3"                 # DashScope 文本向量模型
+_EMBED_BATCH = 10                                 # 该模型单次调用的输入上限（超量分批）
 
 
 def _client() -> chromadb.ClientAPI:
@@ -36,27 +42,62 @@ def _collection(domain: str, client) -> chromadb.Collection:
 
 
 def _embed(texts: list[str]) -> list[list[float]]:
-    """文本 → 向量。每批调一次模型，别在循环里一个一个调（慢+烧钱）。"""
+    """文本 → 向量。text-embedding-v3 单次上限 10 条，超量分批调用。
+
+    别在循环里一条一条调（慢+烧钱），也别一次性全塞（会超 batch 上限报
+    InvalidParameter）。按 10 条一批切，结果按原顺序拼回。
+    """
     import dashscope  # 惰性：llm 分组
 
-    resp = dashscope.TextEmbedding.call(model=EMBED_MODEL, input=texts)
-    if resp.status_code != 200:
-        raise RuntimeError(f"向量化失败：{resp.code} {resp.message}")
-    return [item["embedding"] for item in resp.output["embeddings"]]
+    vectors: list[list[float]] = []
+    for i in range(0, len(texts), _EMBED_BATCH):
+        batch = texts[i:i + _EMBED_BATCH]
+        resp = dashscope.TextEmbedding.call(model=EMBED_MODEL, input=batch)
+        if resp.status_code != 200:
+            raise RuntimeError(f"向量化失败：{resp.code} {resp.message}")
+        vectors.extend(item["embedding"] for item in resp.output["embeddings"])
+    return vectors
 
 
-def ingest_document(file_path: str | Path, domain: str = "goose") -> dict:
-    """解析→切块→向量化→入库。成功返回 {doc_id, chunks, source}。"""
-    source = Path(file_path).name
+def ingest_document(file_path: str | Path, domain: str = "goose",
+                    source_name: str | None = None,
+                    status: str = "pending",
+                    doc_id: str | None = None,
+                    on_stage=None) -> dict:
+    """解析→切块→向量化→入库。成功返回 {doc_id, chunks, source}。
+
+    source_name：引用来源展示名（M6 上传时传原始文件名，落盘文件带 uuid 前缀防重名）。
+    status：块入库时的检索状态。审核通过后才入库的传 "approved"（检索立即可见）；
+            走「先入库后审核」旧路径的传默认 "pending"（对引擎暂时藏起来）。
+    doc_id：调用方指定的文档 id（M6 在登记阶段就生成，审核通过时才入库，
+            两边必须用同一个 id 才能对上登记簿）。不传则现场生成。
+    on_stage：可选回调 fn(stage)，进入每个阶段时上报真实进度
+              （parse / chunk / embed / write），供管理端轮询展示。
+    """
+    def _stage(name: str) -> None:
+        if on_stage:
+            try:
+                on_stage(name)
+            except Exception:
+                pass                      # 进度上报失败不能拖垮入库
+
+    source = source_name or Path(file_path).name
+    _stage("parse")
     text = parser.parse_to_text(file_path)          # ① 解析
 
+    _stage("chunk")
     cfg = load_domain(domain)                       # 切块参数同样来自 config
     c = cfg["chunk"]
     chunks = chunker.chunk_text(text, max_chars=c["max_chars"], overlap=c["overlap"])  # ② 切块
+    # ③ 去重：文档里常有重复正文（封面/目录/模板套话），同文本块会算出相同 md5 id，
+    #     触发 upsert DuplicateIDError。重复块对检索零增益，按 text 去重（保序）。
+    seen: set[str] = set()
+    deduped = [c for c in chunks if not (c["text"] in seen or seen.add(c["text"]))]
+    chunks = deduped
     if not chunks:
         raise ValueError("文档没有可入库的正文内容（可能全是标题或空文）")
 
-    doc_id = uuid.uuid4().hex                        # 每次上传给一个新 doc_id
+    doc_id = doc_id or uuid.uuid4().hex              # 每次入库一个独立 doc_id
     created_at = datetime.now(timezone.utc).isoformat()
 
     ids, docs, metas = [], [], []
@@ -70,11 +111,13 @@ def ingest_document(file_path: str | Path, domain: str = "goose") -> dict:
             "doc_id": doc_id,
             "source": source,
             "ocr_used": False,                       # 扫描件跟踪后续可导通，先固定 False
-            "status": "pending",                     # 新入库默认待审核（对引擎藏起来）
+            "status": status,                        # 检索门禁读它（approved 才可见）
             "created_at": created_at,
         })
 
+    _stage("embed")
     vectors = _embed(docs)                           # ③ 向量化
+    _stage("write")
     _collection(domain, _client()).upsert(
         ids=ids, documents=docs, embeddings=vectors, metadatas=metas,
     )
@@ -110,10 +153,17 @@ def get_preview(doc_id: str, domain: str = "goose") -> dict:
     return {"doc_id": doc_id, "chunks": items}
 
 
-def review_document(doc_id: str, status: str, domain: str = "goose") -> dict:
-    """审核：把某 doc 的所有块 status 改为 approved/rejected。可翻案。"""
-    if status not in ("approved", "rejected"):
-        raise ValueError("status 只能是 approved 或 rejected")
+def set_chunk_status(doc_id: str, status: str, domain: str = "goose") -> dict:
+    """把某 doc 的所有块 status 改掉（可翻案）。检索门禁只认 approved。
+
+    status 取值：
+      approved —— 审核通过且参与检索（引擎可见）
+      rejected —— 审核拒绝（引擎不可见）
+      hidden   —— 审核通过但管理员关了检索开关（引擎不可见，块仍留在库里）
+      pending  —— 待审核、未入库（正常流程不会用到，留给旧路径兜底）
+    """
+    if status not in ("approved", "rejected", "hidden", "pending"):
+        raise ValueError("status 只能是 approved / rejected / hidden / pending")
     col = _collection(domain, _client())
     ids = col.get(where={"doc_id": doc_id})["ids"]
     if not ids:
@@ -123,3 +173,17 @@ def review_document(doc_id: str, status: str, domain: str = "goose") -> dict:
         m["status"] = status
     col.update(ids=ids, metadatas=metas)
     return {"doc_id": doc_id, "status": status, "chunks": len(ids)}
+
+
+def review_document(doc_id: str, status: str, domain: str = "goose") -> dict:
+    """兼容旧签名的审核入口（等价 set_chunk_status）。"""
+    return set_chunk_status(doc_id, status, domain)
+
+
+def delete_document(doc_id: str, domain: str = "goose") -> dict:
+    """删除：把某 doc 的所有块从向量库清掉（MySQL 登记行/源文件由调用方管理）。"""
+    col = _collection(domain, _client())
+    ids = col.get(where={"doc_id": doc_id})["ids"]
+    if ids:
+        col.delete(ids=ids)
+    return {"doc_id": doc_id, "deleted": len(ids)}

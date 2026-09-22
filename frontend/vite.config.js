@@ -8,7 +8,12 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        target: 'http://127.0.0.1:8000',   // 不用 localhost：Windows 上可能解析成 IPv6 ::1，而 uvicorn 绑的是 IPv4
+        changeOrigin: true,
+      },
+      '/uploads': {
+        // 聊天图片/附件落盘后的静态文件（历史回看 <img src="/uploads/chat/xx.jpg">）
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
     },

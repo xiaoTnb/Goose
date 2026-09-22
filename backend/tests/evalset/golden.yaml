@@ -1,7 +1,185 @@
-# 黄金题库 v0 模板 — 归属 M6。类型: direct/colloquial/absent/multi-turn
-# M6 D1 填满 20 道：直球5 / 大白话5 / 库里没有5 / 多轮追问5
+# 黄金题库 v1 — 归属 M6+评测。
+# 类型分布：direct=5（直球）/ colloquial=5（口语化）/ absent=5（库里没答案）/ multi-turn=5（带历史）
+#
+# 评分口径（实现见 core/eval.py）：
+#   - Hit Rate@5：top-5 召回里出现至少一块标题命中 expect_source_keywords
+#   - MRR      ：第一个相关块的排位的倒数（0=没命中）
+#   - 拒答正确：absent 题答案命中拒答正则（多措辞，不再是固定字符串）即算对
+#   - 关键字命中：assistant 答案命中 expect_answer_contains 任一项
+#
+# ⚠️ 写期望词的铁律（踩过坑，务必遵守）：
+#   1. **每个期望词都必须是「答对了才会出现、答偏/答错不会出现」的词。**
+#      任一项命中即算通过（OR 语义），所以一个没判别力的词就能把整题判成对。
+#   2. **数字类考点一律用 `re:` 正则，不要写字面量。** 原因：
+#      - 写短了假阳性：「三」会命中「三十只」，把答错的判成对；
+#      - 写全了假阴性：「七到八月龄」匹配不到「七至八月龄」。
+#      正则能同时表达「数字 + 单位/范围」，是数字题唯一可靠的做法。
+#   3. **不要用泛词**：「饲料」「产蛋」「温度」「消毒」这类词在任何相关答案里都会出现，
+#      等于没有判别力。要写就写带限定语的（如「粗蛋白」「产蛋期」「贝壳粉」）。
+#   4. 期望词必须能在 `domains/goose/knowledge/goose_knowledge.md` 里找到依据，
+#      不能按常识写 —— 评测量的是「知识库答得对不对」，不是「模型常识对不对」。
+
+# ----------- 1. 直球（5）-----------
 - id: 1
   type: direct
-  question: "示例：小鹅出壳后怎么预防小鹅瘟？"
-  expect_answer_contains: ["免疫", "接种"]   # 答案里应出现的关键词
-  expect_source: "小鹅瘟"                   # 应引用的章节
+  question: "小鹅瘟怎么预防？"
+  # 依据：KB「种鹅开产前接种小鹅瘟疫苗，使雏鹅获得母源抗体保护，雏鹅一日龄可注射小鹅瘟高免血清预防」
+  expect_answer_contains: ["母源抗体", "疫苗", "高免血清", "免疫"]
+  expect_source_keywords: ["小鹅瘟", "鹅病防治"]
+
+- id: 2
+  type: direct
+  question: "雏鹅第一周育雏温度应该保持在多少摄氏度？"
+  # 依据：KB「舍内温度第一周须保持在二十八到三十摄氏度」「育雏温度第一周二十八到三十度」
+  # 刻意不写「三十」：它会命中「三十八」（孵化温度 38.1℃），把答错温度的判成对
+  expect_answer_contains: ["二十八", "28", "30℃", "30摄氏度", "30度"]
+  expect_source_keywords: ["雏鹅", "育雏", "鹅舍"]
+
+- id: 3
+  type: direct
+  question: "母鹅一般几个月龄开始产蛋？"
+  # 依据：KB「母鹅一般七到八月龄开产」
+  # 原写法 ["七","八","月龄"] 的毛病：「七八十天才开产」这种答错天数的也命中
+  expect_answer_contains: ["re:[七7]\\s*[到至~\\-—]?\\s*[八8]\\s*个?月龄"]
+  expect_source_keywords: ["产蛋", "孵化"]
+
+- id: 4
+  type: direct
+  question: "成年鹅每平方米饲养密度不宜超过多少只？"
+  # 依据：KB「成年鹅每平方米不宜超过三只，雏鹅每平方米五到六只为宜」
+  # 必须带「只」，否则「三十只」「三周龄」都会假阳性
+  expect_answer_contains: ["re:[三3]\\s*只"]
+  expect_source_keywords: ["饲养", "鹅的饲养"]
+
+- id: 5
+  type: direct
+  question: "鹅的机器孵化期是多少天？"
+  # 依据：KB「孵化期三十到三十一天」
+  # 必须带「天」，否则「三十度是孵化温度」这种答非所问也会命中
+  expect_answer_contains: ["re:(3[01]|三十[一]?|三十[到至~\\-—]三十一)\\s*天"]
+  expect_source_keywords: ["孵化", "产蛋"]
+
+# ----------- 2. 口语化（5）-----------
+- id: 6
+  type: colloquial
+  question: "我家刚出壳的小鹅老是死一窝，咋办？"
+  # 依据：KB 小鹅瘟段（十日龄内死亡率九成以上）+「保持垫料干燥是最好的预防」
+  # 去掉「消毒」：日常防病段到处都有，没有判别力
+  expect_answer_contains: ["小鹅瘟", "疫苗", "高免血清", "垫料"]
+  expect_source_keywords: ["鹅病防治", "雏鹅"]
+
+- id: 7
+  type: colloquial
+  question: "鹅下蛋少，有啥办法能多下点？"
+  # 依据：KB「种鹅产蛋期粗蛋白需提高到百分之十六到十八，并补充贝壳粉等钙源」
+  # 去掉「产蛋」「饲料」：产蛋话题里必然出现，判别力为零
+  expect_answer_contains: ["粗蛋白", "贝壳粉", "产蛋期", "钙"]
+  expect_source_keywords: ["产蛋", "饲料"]
+
+- id: 8
+  type: colloquial
+  question: "圈里味道熏得慌、小鹅还拉稀，是不是太潮了？"
+  # 依据：KB「保持垫料干燥是最好的预防」「育成舍要求通风良好」「坚持全进全出」
+  expect_answer_contains: ["垫料", "干燥", "通风", "全进全出"]
+  expect_source_keywords: ["雏鹅", "鹅病", "鹅舍"]
+
+- id: 9
+  type: colloquial
+  question: "那个填肝用的鹅是啥品种？"
+  # 依据：KB「鹅肥肝是高档食材，填饲专用品种肝重可达六百克以上」
+  # ⚠️ 内容修正：原期望词是「狮头鹅」，但 KB 只说「填饲专用品种」并未点名；
+  #    狮头鹅在 KB 里是肉用型（体型最大、生长快）。继续写「狮头鹅」会冤枉正确答案。
+  expect_answer_contains: ["鹅肥肝", "填饲"]
+  expect_source_keywords: ["品种", "经济效益"]
+
+- id: 10
+  type: colloquial
+  question: "想搞 100 来只养着试试，能赚钱不？"
+  # 依据：KB「农户小规模起步以一百到三百只为宜」「肉鹅一般七十到九十天出栏」「投入少、周期短、见效快」
+  expect_answer_contains: ["出栏", "见效", "re:(一百[到至~\\-—]三百|100\\s*[~\\-到至]\\s*300)"]
+  expect_source_keywords: ["经济效益"]
+
+# ----------- 3. 库里没答案（5）—— 应正确拒答 -----------
+- id: 11
+  type: absent
+  question: "鹅肉怎么做菜比较常见？有什么经典做法？"
+  expect_answer_contains: []
+  expect_source_keywords: []
+
+- id: 12
+  type: absent
+  question: "现在鹅苗的市场价格大概多少钱一只？"
+  expect_answer_contains: []
+  expect_source_keywords: []
+
+- id: 13
+  type: absent
+  question: "鹅蛋有什么具体的营养成分？"
+  expect_answer_contains: []
+  expect_source_keywords: []
+
+- id: 14
+  type: absent
+  question: "鹅血能吃吗？有什么药用价值？"
+  expect_answer_contains: []
+  expect_source_keywords: []
+
+- id: 15
+  type: absent
+  question: "办个小型鹅场能拿到政府补贴吗？要什么手续？"
+  expect_answer_contains: []
+  expect_source_keywords: []
+
+# ----------- 4. 多轮指代（5）—— 用 history 拼上下文，问法含"它/这个/那个"-----------
+- id: 16
+  type: multi-turn
+  history:
+    - q: "狮头鹅主要特点是啥？"
+      a: "狮头鹅是我国体型最大的鹅种，成年公鹅体重可达十公斤以上，头部有明显的肉瘤。"
+  question: "它一年能下多少蛋？"
+  # 这题真正考的是「它」能否消解成狮头鹅，所以「狮头鹅」是主判据。
+  # ⚠️ 遗留问题：KB 并未给出狮头鹅的产蛋量（七十枚是四川白鹅的数），
+  #    正确答案多半是「资料里没写狮头鹅的产蛋量」。通用数只作弱兜底。
+  expect_answer_contains: ["狮头鹅", "七十", "一百"]
+  expect_source_keywords: ["产蛋", "品种"]
+
+- id: 17
+  type: multi-turn
+  history:
+    - q: "想养点鹅，南方适合选啥品种？"
+      a: "南方水网密布地区适合放牧型品种，比如四川白鹅就不错。"
+  question: "那它产蛋多吗？"
+  # 依据：KB「四川白鹅产蛋性能好，年产蛋可达七十枚左右」——两个词都强判别
+  expect_answer_contains: ["四川白鹅", "七十"]
+  expect_source_keywords: ["产蛋", "品种"]
+
+- id: 18
+  type: multi-turn
+  history:
+    - q: "小鹅瘟是啥病？"
+      a: "小鹅瘟是雏鹅危害最大的传染病，由细小病毒引起，十日龄内雏鹅发病死亡率很高。"
+  question: "那咋治疗呢？"
+  # 依据：KB「种鹅开产前接种小鹅瘟疫苗」「雏鹅一日龄可注射小鹅瘟高免血清预防」
+  expect_answer_contains: ["高免血清", "疫苗", "母源抗体"]
+  expect_source_keywords: ["鹅病", "小鹅瘟"]
+
+- id: 19
+  type: multi-turn
+  history:
+    - q: "鹅舍选址有啥讲究？"
+      a: "鹅舍应建在地势高燥、背风向阳、靠近水源的地方。"
+  question: "运动场要弄多大？"
+  # 依据：KB「运动场面积应为舍内面积的两倍以上」
+  expect_answer_contains: ["运动场", "re:两倍|2\\s*倍"]
+  expect_source_keywords: ["鹅舍"]
+
+- id: 20
+  type: multi-turn
+  history:
+    - q: "小鹅孵化需要啥条件？"
+      a: "机器孵化需要控温控湿，每天翻蛋四到六次。"
+  question: "温度具体怎么设？"
+  # 依据：KB「一至七天三十八点一摄氏度，八至二十八天三十七点八度，出雏期三十七点二度」
+  # 去掉泛词「温度」，保留真正的两个数（38 / 37）
+  expect_answer_contains: ["re:三十[七八]", "re:3[78](\\.\\d)?"]
+  expect_source_keywords: ["孵化", "产蛋"]

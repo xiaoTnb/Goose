@@ -13,7 +13,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+_PROJECT_ROOT = Path(__file__).resolve().parents[3]   # app/ingest/ → app → backend → 仓库根
 load_dotenv(_PROJECT_ROOT / ".env")
 
 # 一页有效字数 < 此值 → 可能无可用文字层（结合满幅图判定扫描件）

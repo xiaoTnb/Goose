@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M3 问答引擎 · 教学手册</title>
+<style>
+  :root{
+    --bg:#f6f8fb; --card:#ffffff; --ink:#1f2733; --muted:#6b7686;
+    --line:#e3e8f0; --brand:#2563eb; --brand-soft:#eaf1ff;
+    --goose:#0e9f6e; --goose-soft:#e7f8f0; --goose-ink:#065f46;
+    --warn:#b45309; --warn-soft:#fdf3e7;
+    --code-bg:#0f172a; --code-ink:#e2e8f0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.7 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:940px;margin:0 auto;padding:32px 24px 80px;}
+  h1{font-size:28px;margin:0 0 4px;}
+  h2{font-size:21px;margin:42px 0 12px;padding-top:8px;border-top:1px solid var(--line);}
+  h3{font-size:17px;margin:22px 0 8px;}
+  p{margin:10px 0;}
+  .sub{color:var(--muted);margin:0 0 8px;font-size:14px;}
+  .lead{font-size:16px;color:var(--muted);background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:8px;padding:12px 16px;margin:18px 0;}
+  .toc{position:fixed;top:24px;right:20px;width:205px;font-size:13px;z-index:10;}
+  .toc h4{font-size:12px;letter-spacing:1px;color:var(--muted);margin:0 0 8px;text-transform:uppercase;}
+  .toc a{display:block;color:var(--muted);text-decoration:none;padding:4px 8px;border-radius:6px;margin:2px 0;}
+  .toc a:hover,.toc a.on{color:var(--brand);background:var(--brand-soft);}
+  .toc .t2{padding-left:20px;}
+  @media(max-width:1220px){.toc{display:none}}
+  .flow{display:flex;flex-direction:column;gap:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0;}
+  .flow.horiz{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;}
+  .node{border:2px solid var(--brand);background:var(--brand-soft);border-radius:10px;padding:10px 16px;text-align:center;font-weight:600;}
+  .node.core{background:var(--goose-soft);border-color:var(--goose);color:var(--goose-ink);}
+  .node.warn{background:var(--warn-soft);border-color:var(--warn);}
+  .node small{display:block;font-weight:400;color:var(--muted);font-size:12px;}
+  .arrow{align-self:center;color:var(--muted);font-size:20px;line-height:1;margin:1px 0;white-space:nowrap;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:16px 0;}
+  .card.tip{border-left:4px solid var(--goose);}
+  .card.warn{border-left:4px solid var(--warn);}
+  table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:14px;}
+  th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top;}
+  th{background:#f1f5fa;font-weight:600;}
+  tr:last-child td{border-bottom:none;}
+  code{background:#eef2f7;color:#0d47a1;padding:1px 6px;border-radius:5px;font:13px/1.6 "JetBrains Mono",Consolas,monospace;}
+  pre{background:var(--code-bg);color:var(--code-ink);padding:14px 16px;border-radius:10px;overflow:auto;font:13px/1.7 "JetBrains Mono",Consolas,monospace;}
+  pre code{background:none;color:inherit;padding:0;}
+  .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:20px;margin-right:6px;font-weight:600;}
+  .file{background:var(--goose-soft);color:var(--goose-ink);}
+  .con{background:var(--brand-soft);color:var(--brand);}
+  ul,ol{margin:8px 0;padding-left:22px;}
+  li{margin:5px 0;}
+  .foot{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;}
+  .ex{font-style:italic;color:var(--goose-ink);background:var(--goose-soft);border-radius:6px;padding:2px 8px;}
+</style>
+</head>
+<body>
+<div class="toc" id="toc">
+  <h4>本页目录</h4>
+  <a href="#intro">0. M3 在干嘛</a>
+  <a href="#fullflow">★ 全流程精细图</a>
+  <a href="#dirs">1. 目录结构速览</a>
+  <a href="#funcs">2. 核心函数一览</a>
+  <a href="#state">3. State 手推车</a>
+  <a href="#retrieve">4. retrieve 找资料</a>
+  <a href="#judge">5. judge 质检</a>
+  <a href="#rewrite">6. rewrite 改写</a>
+  <a href="#generate">7. generate 作答</a>
+  <a href="#loop">8. 评审→改写重试环</a>
+  <a href="#events">9. 六种 SSE 事件</a>
+  <a href="#config">10. config.yaml</a>
+  <a href="#why-langgraph">11. 为什么不用 LangGraph</a>
+  <a href="#tuning">12. 后续调优点</a>
+  <a href="#verify">13. 怎么验证 M3</a>
+</div>
+
+<div class="wrap">
+
+<h1>M3 · 问答引擎（Retrieval-QA Engine）教学手册</h1>
+<p class="sub">给团队小伙伴的内部教程 · 归属：M3 · 代码位置：<code>backend/app/core/</code>（llm.py / nodes.py / engine.py）· 配套阅读 <code>docs/m2-pipeline-guide.html</code></p>
+
+<div class="lead">
+一句话：<b>M2 把资料变成"能检索的知识"，M3 是"审资料再答"的老师——它先找回相关片段，叫 AI 当质检员确认能不能答，答不上就改问法再来，最多 3 次；最后把找到的资料拼进提示词生成答案，用 SSE 一条条吐给前端。</b>这是 RAG（检索增强生成）的后半段。
+</div>
+
+<h2 id="intro">0. M3 到底在干嘛</h2>
+<p>M2 结尾已经有 <code>retrieve(query)</code> 给出来一份 top_k 块。但直接拿它答题会翻车：</p>
+<div class="card warn">
+<b>相似度 ≠ 能回答。</b>你问"孵鹅蛋多少度？"，检索可能找回"养小鹅要多少度"——向量上 0.75 挺像，却<b>答非所问</b>。M3 就在"找到"和"回答"之间塞了一个<b>质检员</b>：让 AI 读一遍原问题+资料，判"真答上了没"。这是 M3 的招牌，也是它比一根线直连模型强的地方。
+</div>
+<div class="flow">
+  <div class="node">M2 检索 <small>retrieve(query) → top_k 块（已有）</small></div>
+  <div class="arrow">▼</div>
+  <div class="node core">M3 引擎 <small>站外接棒：质检 → 改问 → 生成</small></div>
+  <div class="arrow">▼</div>
+  <div class="node">SSE 事件流 <small>前端打字机效果</small></div>
+</div>
+
+<h2 id="fullflow">★ 全流程精细图 — 先看这张，再往下看细节</h2>
+<p>把"审资料再答"画成一张流转图。你困惑最多的 <b>retrieve/judge/rewrite/generate 谁在前谁在后、改问道绕几圈、done 和 error 啥区别</b>，全在这一张上。</p>
+
+<div class="flow">
+<svg viewBox="0 0 960 1080" width="100%" height="auto" role="img" aria-label="M3 问答引擎评审-改写-生成全流程连线图" style="max-width:100%;">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7686"/>
+    </marker>
+    <style>
+      .t{font:600 13px/1.4 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;fill:#1f2733;text-anchor:middle;}
+      .s{font:11px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;fill:#5b6673;text-anchor:middle;}
+      .n{stroke-width:2;rx:8;filter:drop-shadow(0 1px 2px rgba(15,23,42,.06));}
+      .b{fill:#eaf1ff;stroke:#2563eb;}
+      .core{fill:#e7f8f0;stroke:#0e9f6e;}
+      .ok{fill:#e7f8f0;stroke:#0e9f6e;}
+      .warn{fill:#fdf3e7;stroke:#b45309;}
+      .gray{fill:#fff;stroke:#c0c9d6;}
+      .evt{fill:#fff;stroke:#8b5cf6;}
+      .ln{fill:none;stroke:#6b7686;stroke-width:1.6;marker-end:url(#arr);}
+      .sec{font:600 12px/1.4 "Microsoft YaHei",sans-serif;fill:#2563eb;letter-spacing:.5px;}
+    </style>
+  </defs>
+
+  <!-- ===== 入口 ===== -->
+  <rect class="n gray" x="330" y="30" width="300" height="52"/>
+  <text class="t" x="480" y="50">用户问 query</text>
+  <text class="s" x="480" y="68">🏁 出口 ask_stream 初始化 State：active_query=query, attempts=0</text>
+
+  <text class="sec" x="52" y="110">评审 → 改写 → 重试 环</text>
+
+  <!-- ===== ① retrieve ===== -->
+  <rect class="n b" x="330" y="130" width="300" height="52"/>
+  <text class="t" x="480" y="150">① 检索 ▸ retrieve(state)</text>
+  <text class="s" x="480" y="168">用 active_query 召回 approved 块，放进 hits</text>
+
+  <!-- ===== ② judge ===== -->
+  <rect class="n core" x="330" y="230" width="300" height="56"/>
+  <text class="t" x="480" y="254">② 质检 ▸ judge(state)</text>
+  <text class="s" x="480" y="272">判官读「原话 query + hits」→ relevant &amp; coverage</text>
+
+  <rect class="n ok" x="160" y="340" width="250" height="56"/>
+  <text class="t" x="285" y="360">✅ 两分数过门槛 → passed=True</text>
+  <text class="s" x="285" y="378">相关≥0.7 且 覆盖≥0.6</text>
+  <rect class="n warn" x="590" y="340" width="270" height="56"/>
+  <text class="t" x="725" y="360">❌ 任一不过 → passed=False</text>
+  <text class="s" x="725" y="378">记 last_fail(失败病历)</text>
+
+  <!-- ===== rewritten loop (右) ===== -->
+  <rect class="n b" x="590" y="450" width="270" height="56"/>
+  <text class="t" x="725" y="474">③ 改写 ▸ rewrite(state)</text>
+  <text class="s" x="725" y="492">换新问法，attempts+1，改 active_query</text>
+
+  <rect class="n warn" x="590" y="560" width="270" height="56"/>
+  <text class="t" x="725" y="584">未过 &amp; attempts &lt; 3 → 绕回 ①</text>
+  <text class="s" x="725" y="602">重新检索新问法，最多 3 次</text>
+
+  <!-- ===== 出环 ===== -->
+  <rect class="n core" x="330" y="450" width="300" height="56"/>
+  <text class="t" x="480" y="474">及格出环 ➜ ④ 生成 ▸ generate(state)</text>
+  <text class="s" x="480" y="492">拼 hits → 生成回答 answer</text>
+
+  <rect class="n warn" x="330" y="560" width="300" height="56"/>
+  <text class="t" x="480" y="580">兜底：3 次都不及格 → 仍走 generate</text>
+  <text class="s" x="480" y="598">但按提示词诚实说"暂无相关资料"</text>
+
+  <!-- ===== 事件流 ===== -->
+  <text class="sec" x="52" y="680">对外 SSE 事件流</text>
+
+  <rect class="n evt" x="80" y="700" width="150" height="48"/>
+  <text class="t" x="155" y="722">retrieve</text>
+  <text class="s" x="155" y="738">思考面板</text>
+  <rect class="n evt" x="250" y="700" width="150" height="48"/>
+  <text class="t" x="325" y="722">judge</text>
+  <text class="s" x="325" y="738">绿勾/红叉</text>
+  <rect class="n evt" x="420" y="700" width="150" height="48"/>
+  <text class="t" x="495" y="722">rewrite*</text>
+  <text class="s" x="495" y="738">显示新问法</text>
+  <rect class="n evt" x="590" y="700" width="150" height="48"/>
+  <text class="t" x="665" y="722">token</text>
+  <text class="s" x="665" y="738">打字机</text>
+  <rect class="n evt" x="760" y="700" width="150" height="48"/>
+  <text class="t" x="835" y="722">done</text>
+  <text class="s" x="835" y="738">收尾存历史</text>
+
+  <rect class="n warn" x="330" y="790" width="300" height="52"/>
+  <text class="t" x="480" y="812">系统异常 ➜ error</text>
+  <text class="s" x="480" y="830">AI 挂了/库崩了才走这，业务"没查到"不走这</text>
+
+  <!-- ===== 连线 ===== -->
+  <path class="ln" d="M480,82 C480,105 480,116 480,130"/>
+  <path class="ln" d="M480,182 L480,230"/>
+  <path class="ln" d="M560,286 C560,320 300,320 300,340"/>
+  <path class="ln" d="M560,286 C640,320 700,320 712,340"/>
+  <path class="ln" d="M725,396 L725,450"/>
+  <path class="ln" d="M725,506 L725,520"/>
+  <path class="ln" d="M800,560 C860,600 860,640 860,660 L860,700"/>
+  <path class="ln" d="M725,616 C725,650 620,650 600,620 C560,550 500,520 500,506"/>
+  <path class="ln" d="M285,396 C285,430 300,440 340,450"/>
+  <path class="ln" d="M360,286 C360,340 360,340 360,450"/>
+  <path class="ln" d="M480,506 L480,560"/>
+  <path class="ln" d="M630,616 C630,650 500,660 480,660 L155,700"/>
+  <path class="ln" d="M285,396 C285,660 320,660 325,700"/>
+  <path class="ln" d="M340,506 C340,660 480,660 495,700"/>
+  <path class="ln" d="M480,616 C480,660 620,660 650,700"/>
+  <path class="ln" d="M480,616 C480,660 760,660 820,700"/>
+</svg>
+</div>
+<div class="card tip"><b>怎么看这张图</b>：上半个是"审资料"环（蓝/绿/橘），下半个是"对外事件"（紫）。关键一次及格链路 = <code>retrieve → judge → generate → token → done</code>；只有 judge 不过才插入 <code>rewrite</code> 绕回。兜底路径 = 3 次都不及格 → 仍 generate 但诚实拒答 → <code>done</code>。<b>只有系统异常才丢 <code>error</code>。</b></div>
+
+<h2 id="dirs">1. 目录结构速览</h2>
+<table>
+  <tr><th>路径</th><th>干什么</th><th>谁在用</th></tr>
+  <tr><td><code>app/core/llm.py</code></td><td>AI 调用统一出口 <code>call_llm</code>（同步，接 DashScope）</td><td>四节点的"电话总机"</td></tr>
+  <tr><td><code>app/core/nodes.py</code></td><td>四种节点函数 + <code>EngineState</code> 契约</td><td>M3 交付物</td></tr>
+  <tr><td><code>app/core/engine.py</code></td><td>总装：<code>ask_stream</code> 把四节点串成环、吐六种事件</td><td>M3 交付物</td></tr>
+  <tr><td><code>app/core/retrievers.py</code></td><td>检索 <code>retrieve()</code>（M2 搭的雏形）</td><td>nodes.retrieve 调它</td></tr>
+  <tr><td><code>app/domains/goose/config.yaml</code></td><td>阈值/模型/提示词说明书（<code>top_k / judge / generate / prompts</code>）</td><td>engine + nodes 都读它</td></tr>
+  <tr><td><code>app/api/chat.py</code></td><td>SSE 传话筒（当前假流占位，D4 换 ask_stream）</td><td>M5 问答线</td></tr>
+</table>
+
+<h2 id="funcs">2. 核心函数一览</h2>
+<table>
+  <tr><th>函数</th><th>输入</th><th>输出</th><th>一句话</th></tr>
+  <tr><td><code>call_llm(system,user,model,thinking,temperature)</code></td><td>提示词 + 参数</td><td><code>str</code></td><td>同步问一次大模型；非 200 抛 RuntimeError</td></tr>
+  <tr><td><code>retrieve(state)</code></td><td>State</td><td><code>{"hits":[...]}</code></td><td>用 active_query 召回 approved 块</td></tr>
+  <tr><td><code>judge(state)</code> → 实为 evaluate</td><td>State</td><td><code>{"relevant","coverage","passed"}</code></td><td>判官打分，颗粒化门槛算 passed</td></tr>
+  <tr><td><code>rewrite(state)</code></td><td>State</td><td><code>{"active_query":新问法}</code></td><td>带失败病历换角度改问</td></tr>
+  <tr><td><code>generate(state)</code></td><td>State</td><td><code>{"answer","sources"}</code></td><td>拼资料生成最终回答</td></tr>
+  <tr><td><code>ask_stream(domain,query,session_id)</code></td><td>领域+问题</td><td>异步迭代六事件</td><td><b>对外唯一出口</b>，串环 + 吐事件</td></tr>
+</table>
+
+<h2 id="state">3. State 手推车 — 四节点共用的一张"变化中的小抄"</h2>
+<p>四节点不互相传参，而是<b>同一辆手推车在工位间推</b>：每个节点读车的当前状态，回来时返回"我要往车上新放的东西"，engine 用 <code>state.update(返回值)</code> 装车。车长这样（<code>EngineState</code>，见 nodes.py）：</p>
+<pre><code>query         # 用户原话，永远不变 —— 质检只锚定它
+history       # 最近几轮对话（可选）
+domain        # 决定查哪个集合、读哪套 config
+active_query  # 当轮用哪个问题检索（初始=query，改写后替换）
+hits          # retrieve 放：召回块
+relevant      # judge 放：相关性分
+coverage      # judge 放：覆盖度分
+passed        # judge 放：过没过
+attempts      # 已改写重试几轮
+last_fail     # 上次为啥不过（喂给 rewrite）
+answer        # generate 放：最终答案
+sources       # generate 放：引用出处</code></pre>
+<div class="card tip"><b>一个关键设计（M3 招牌）</b>：<code>query</code> 永远存<b>用户原话</b>。rewrite 只改 <code>active_query</code>，<b>从不动 query</b>。这样即使改写跑偏，判官质检时仍锚定原问题——不会"对着错误问题说合格"。两套问题各司其职：<code>active_query</code> 管"去库找",<code>query</code> 管"判答上没"。</div>
+
+<h2 id="retrieve">4. retrieve — 找资料（接 M2 的棒）</h2>
+<p>它是 M2 <code>retrieve()</code> 的"套壳"：不重写检索逻辑，只把 state 拆开、把配置读对、把结果包进 <code>hits</code>。</p>
+<pre><code>cfg = load_domain(state["domain"])        # 从 config.yaml 读
+r = cfg.get("retrieve", {})
+hits = retrievers.retrieve(
+    state.get("active_query", state["query"]),  # 当轮问法
+    domain=state["domain"],
+    top_k=r.get("top_k", 3),                     # config 说 8，别用默认 3
+    status=r.get("status", "approved"),          # 永远只拿审核通过的块
+)
+return {"hits": hits}</code></pre>
+<div class="card tip"><b>为什么不直接用 state["active_query"]？</b>因为<b>第 1 轮 active_query 还没被塞过</b>，用 <code>get(..., query)</code> 兜底。更干净的写法是 engine 初始化 State 时直接把 <code>active_query=query</code> 放好，到那时这里就能改成直接 <code>state["active_query"]</code>。这是"初始化统一在入口做"的小改进，留给 engine 收口时看。</div>
+
+<h2 id="judge">5. judge — 质检（M3 的招牌难点）</h2>
+<p>让另一路<b>便宜模型 qwen-flash</b>当判官，读「用户原话 + 找回的块」，打两个分：</p>
+<table>
+  <tr><th>分数</th><th>问的是</th><th>config 门槛</th></tr>
+  <tr><td><code>relevant</code> 相关性</td><td>资料跟问题沾边吗（是"养小鹅"还是"孵鹅蛋"）</td><td><code>relevance_threshold: 0.7</code></td></tr>
+  <tr><td><code>coverage</code> 覆盖度</td><td>问题的关键点被答全了吗</td><td><code>coverage_threshold: 0.6</code></td></tr>
+</table>
+<p><b>三个防御性设计</b>（判官不守规矩时的兜底，都在 <code>evaluate</code> + <code>_parse_judge</code>）：</p>
+<ol>
+  <li><b>抠 JSON</b>：判官可能回 <code>```json {...} ```</code> 或夹带"嗯我觉得挺相关"。用 <code>re.search(r"\{.*?\}", raw, DOTALL)</code> 从噪音里抠出第一对 <code>{...}</code> 再 <code>json.loads</code>。</li>
+  <li><b>解析失败退回 (0,0)</b>：一个字都抠不到 → <code>_parse_judge</code> 返回 <code>(0.0, 0.0)</code> → <code>passed=False</code> → 进 rewrite。链不断，宁可不合格去重试，别误判合格。</li>
+  <li><b>passed 用配置门槛重算</b>：不信判官自己报的 <code>passed</code>，引擎自己 <code>relevant&gt;=0.7 and coverage&gt;=0.6</code> 算一遍。双保险。</li>
+</ol>
+<pre><code># 假设判官返回（偷偷问你：_parse_judge 能给多少分？→ 0.85 / 0.9，正则把它从噪音里抠出来了）
+relevant=0.85, coverage=0.9, passed=True → 去 generate</code></pre>
+
+<h2 id="rewrite">6. rewrite — 带病历改写（防白转一圈）</h2>
+<p>judge 判不过 → 推车到 rewrite。但如果只是"换个说法"，AI 常换一句一样的、再检索同一批、再判还是不过——<b>白转一圈</b>。所以必须把<b>失败病历</b>喂给它：</p>
+<pre><code>user = f"原始问题：{query}\n上一轮问法：{prev_query}\n上一轮不及格原因：{last_fail}\n请写新问法..."</code></pre>
+<ul>
+  <li><b>只改 active_query，不动 query</b> —— 呼应 §3 的招牌设计。</li>
+  <li><b>temperature=0.8</b> 让改写发散（对照质检的 0.0 要稳定）——你学到的"判官要严格、改写要开放"落成代码。</li>
+  <li><b>thinking=False</b> 关思考，快。</li>
+  <li><b>兜底</b>：AI 吐空串 → <code>return {"active_query": new_query or state["query"]}</code> 退回原问题，不让链断。</li>
+</ul>
+
+<h2 id="generate">7. generate — 作答</h2>
+<p>出环后把 hits 拼进提示词，让模型<b>（当前为 qwen-flash）</b>写答案：</p>
+<pre><code>materials = "\n\n".join(f"[{i+1}] 来源：{...}\n内容：{h['text']}" for h in hits)
+answer = call_llm(system=generate_prompt, user=..., model="qwen-flash",
+                  thinking=True, temperature=0.6)   # 生成开思考，要质量
+return {"answer": answer, "sources": [{title, source, score} for h in hits]}</code></pre>
+<div class="card warn"><b>契约：3 次都不及格也走 generate，但诚实拒答。</b>generate 提示词要求"资料无法完整回答就直接告诉用户『知识库中暂无相关资料』"。所以最差一档的 <code>done.answer</code> 是一段<b>得体的拒绝文本</b>，不是空白、也不是 error——因为"没查到"是业务正常结局。</div>
+
+<h2 id="loop">8. 评审→改写重试环 — 怎么转圈、最多几圈</h2>
+<p>engine.py 里用 <code>for _ in range(max_rewrites + 1)</code> 表达"最多 3 次改写、最差 4 轮 judge"：</p>
+<pre><code>for _ in range(max_rw + 1):        # max_rw=3
+  state.update(retrieve(state));  yield retrieve 事件
+  state.update(judge(state));     yield judge 事件
+  if passed: break                # 及格出环
+  if attempts >= max_rw: break    # 3 次都不及格，兜底出环
+  state["last_fail"] = fail_reason(...);  state.update(rewrite(state))
+  state["attempts"] += 1;         yield rewrite 事件
+# 出环后 always generate → token → done</code></pre>
+<div class="card tip"><b>fail_reason 从哪来？</b>低于哪条门槛就说哪句：<code>relevant</code> 不够 → "相关性不足"；否则 → "覆盖面不足"。喂给 rewrite，它才知道这次要往哪个方向改，不是盲改。</div>
+<div class="card warn"><b>一个短路（省 LLM 调用）</b>：如果 <code>retrieve</code> 这一轮 <code>hits</code> 为空（库内一条 approved 资料都没有），改问法也造不出数据——引擎<b>不再进 judge/rewrite，直接出环</b>去 generate 走"暂无相关资料"诚实拒答。这就是为什么库外问题能看到 <code>retrieve → done</code>（中间没有 judge）的事件流。</div>
+
+<h2 id="events">9. 六种 SSE 事件 — 前端看到的东西</h2>
+<table>
+  <tr><th>type</th><th>啥时候发</th><th>带什么</th><th>前端长啥样</th></tr>
+  <tr><td><code>retrieve</code></td><td>每轮检索后</td><td>queries、hits 摘要</td><td>思考面板"正在查资料"</td></tr>
+  <tr><td><code>judge</code></td><td>每轮质检后</td><td>relevant/coverage/passed</td><td>绿勾 ✅ 或红叉 ❌</td></tr>
+  <tr><td><code>rewrite</code></td><td>改制过才会发</td><td>新问法、attempt</td><td>"已改述：xxx"</td></tr>
+  <tr><td><code>token</code></td><td>生成中</td><td>delta 片断（每 12 字）</td><td>打字机逐字出</td></tr>
+  <tr><td><code>done</code></td><td>收尾</td><td>answer + sources + saved</td><td>回答定格、给引用、存历史</td></tr>
+  <tr><td><code>error</code></td><td>抛异常</td><td>message</td><td>错误提示</td></tr>
+</table>
+<div class="card tip"><b>done vs error（最容易混）</b>：<code>done</code> = 流程<b>正常走完</b>，结果是"我没法答"（诚实的空回答带空 sources）；<code>error</code> = 流程<b>根本没走完</b>，系统坏了（AI 挂了/库崩了）。"没查到资料"走 done，绝不是 error。</div>
+
+<h2 id="config">10. config.yaml — M3 读到的部分</h2>
+<table>
+  <tr><th>配置</th><th>值</th><th>管什么</th></tr>
+  <tr><td><code>retrieve.top_k / status</code></td><td>8 / approved</td><td>检索取前几条、永远只拿审核通过的块</td></tr>
+  <tr><td><code>judge.relevance / coverage_threshold</code></td><td>0.7 / 0.6</td><td>判官 two 门槛</td></tr>
+  <tr><td><code>judge.max_rewrites</code></td><td>3</td><td>最多改写重试几次</td></tr>
+  <tr><td><code>judge.model</code></td><td>qwen-flash</td><td>判官用便宜模型（兼 supply rewrite）</td></tr>
+  <tr><td><code>generate.model</code></td><td>qwen-flash</td><td>生成模型（暂与 judge 同款；兼容端点下 qwen3.5-plus 不可用）</td></tr>
+  <tr><td><code>prompts.judge/rewrite/generate</code></td><td>…</td><td>三种提示词（从 dev-handbook 要点写的）</td></tr>
+</table>
+<p><b>换领域还是老规矩</b>：只改 <code>domains/xx/config.yaml</code>，core 一行不动——"core 不硬编码领域词"铁律的支撑，跟 M2 完全一致。</p>
+
+<h2 id="why-langgraph">11. 为什么这个项目不用 LangGraph？</h2>
+<div class="card warn">
+<b>结论：不是不能用，是"这个环用它没必要"。</b>engine.py 里<b>没有一行 <code>import langgraph</code></b>。它把状态图、条件边、循环封装成 <code>StateGraph</code> API，但我们的"环"其实只有一个条件（judge 过没过）+ 一个计数器（attempts），用 20 行 <code>for + break</code> 就直白说清了。
+</div>
+<table>
+  <tr><th>LangGraph 的强项</th><th>我们这个环要不要</th><th>实例</th></tr>
+  <tr><td>复杂图（多分支、并行子图）</td><td>✗ 只有一条路 + 一个条件</td><td><code>if passed: break</code></td></tr>
+  <tr><td>条件边 / 循环状态机</td><td>△ 有循环但要不了图</td><td><code>range(max_rw+1)</code></td></tr>
+  <tr><td>状态检查点 / 持久化 / 可视化</td><td>✗ 手推车 State 就是一个 dict</td><td><code>state.update(返回值)</code></td></tr>
+  <tr><td>人机回环 / 多智能体编排</td><td>✗ 那是 M5 以后的演进</td><td>届时再评估接它</td></tr>
+</table>
+<p>一句话类比：LangGraph 像"把状态机写在纸上的流程图工具"，标准的复杂 Agent 用它省心；但这次的引擎只是<b>"审→改→答"三站流水线+一个小循环</b>，原生 Python 的 for 循环读起来比图更直白。<b>换句话说，你的直觉没错——是真的没用，而且是有意不用。</b></p>
+<div class="card warn"><b>一个如实备注：</b>engine.py 顶部 docstring 沿用了占位时写的"组装 LangGraph 流程图"，与手写实现不符——这是占位文案没清干净，已计划更正为"组装评审→改写重试环"。功能不受影响。</div>
+
+<h2 id="tuning">12. 后续调优点</h2>
+<table>
+  <tr><th>项</th><th>现状</th><th>改进方向</th></tr>
+  <tr><td>改写独立 model</td><td>rewrite 借用 judge.model</td><td>config 给 rewrite 单开字段（更工程化）</td></tr>
+  <tr><td>token 切法</td><td>固定按 12 字切</td><td>按语义/句子切，打字机更自然</td></tr>
+  <tr><td>流式生成</td><td>先整段生成再切 token</td><td>改造 call_llm 支持真流式（EventStream），更真打字机</td></tr>
+  <tr><td>多次检索组合</td><td>单轮 hits 直喂 generate</td><td>判官"覆盖不足"时保留多轮好块拼起来答</td></tr>
+  <tr><td>接 LangGraph</td><td>手写循环</td><td>若 M5 要人机回环/多智能体时评估</td></tr>
+</table>
+
+<h2 id="verify">13. 怎么验证 M3</h2>
+<p>M3 是纯编排，主要靠"读代码 + 跑一次真实 ask_stream"验证：</p>
+<ol>
+  <li><b>静态确认四节点</b>：<code>retrieve/judge/rewrite/generate</code> 各返回什么、各改 State 哪些字段。</li>
+  <li><b>跑一次真实流</b>（需要一个已审核并向量化的 goose 库 + DashScope 额度）：
+<pre><code>cd backend
+uv run python -c "
+from app.core.engine import ask_stream
+import asyncio
+async def main():
+    async for ev in ask_stream('goose', '孵鹅蛋要多少度？', 's1'):
+        print(ev['type'], ev)
+asyncio.run(main())
+"</code></pre>
+期望看到 <code>retrieve → judge → (rewrite*) → token... → done</code> 一串事件。</li>
+  <li><b>故意刁难</b>：问一个库外的问题（如"上海今天天气"），看引擎走改写环后最终 <code>done</code> 给出"暂无相关资料"而非 <code>error</code>——验证兜底路径。</li>
+</ol>
+
+<div class="foot">
+本文档配合 <code>docs/contracts/CONTRACT.md</code> §3.2 / §3.3 阅读。M3 延接 M2 的 <code>retrieve()</code>，复用 <code>docs/m2-pipeline-guide.html</code> 的向量化/入库结构与 <code>approved</code> 门禁。查询视图 <code>app/api/chat.py</code> 当前为假流占位，D4 阶段换上 <code>ask_stream</code>。所有模型/阈值/提示词从 <code>domains/goose/config.yaml</code> 读取，core 不硬编码领域词。
+</div>
+
+</div>
+
+<script>
+  const links=[...document.querySelectorAll('.toc a')];
+  const secs=links.map(a=>document.querySelector(a.getAttribute('href')));
+  window.addEventListener('scroll',()=>{
+    let cur=0;
+    secs.forEach((s,i)=>{ if(s&&s.getBoundingClientRect().top<120) cur=i; });
+    links.forEach((a,i)=>a.classList.toggle('on',i===cur));
+  },{passive:true});
+</script>
+</body>
+</html>

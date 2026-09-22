@@ -15,8 +15,8 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-# backend/app/models/common.py  →  backend  →  仓库根，读根目录的 .env
-_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+# backend/app/models/common.py → app → backend → 仓库根，读根目录的 .env
+_PROJECT_ROOT = Path(__file__).resolve().parents[3]
 load_dotenv(_PROJECT_ROOT / ".env")
 
 # 拿不到就用本地开发默认值（与 .env.example 一致）

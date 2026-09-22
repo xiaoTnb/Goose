@@ -1,0 +1,100 @@
+/* ===== geoAgent 设计令牌（全站唯一色板/尺度） =====
+ * 品牌主色 = 青绿（对话页是主界面，管理端并入同一套，不再两套视觉语言）。
+ * 规则：组件样式只写 var(--token)，不落地新硬编码色值；
+ *       分类徽章（检索蓝/判定琥珀/改述紫）是"分类色"不是品牌色，允许字面量。
+ */
+:root {
+  /* ---- 品牌（青绿） ---- */
+  --accent: #0f766e;        /* 深主色：标题级强调、激活态文字 */
+  --accent-2: #1d9b73;      /* 主色：按钮、用户气泡、状态点 */
+  --accent-soft: #e7f4f0;   /* 主色浅底：badge/pill/激活背景 */
+  --accent-mist: #dff5ec;   /* hover 底 */
+  --accent-line: #bfe3d5;   /* 主色描边 */
+  --accent-fog: #eef5f4;    /* 最淡：气泡/悬停面 */
+
+  /* ---- 中性 ---- */
+  --ink: #0f172a;
+  --ink-2: #334155;
+  --muted: #64748b;
+  --faint: #94a3b8;
+  --line: #e6eceb;
+  --line-soft: #f0f4f3;
+  --bg: #f5f8f7;
+  --card: #ffffff;
+  --side: #fbfcfb;
+  --on-accent: #ffffff;     /* 主色/强调色底上的文字 */
+
+  /* ---- 语义 ---- */
+  --ok: #059669;
+  --ok-soft: #ecfdf5;
+  --warn: #b45309;
+  --warn-soft: #fffbeb;
+  --warn-line: #fcd34d;
+  --danger: #dc2626;
+  --danger-2: #b91c1c;
+  --danger-soft: #fef2f2;
+  --danger-line: #fecaca;
+
+  /* ---- 尺度 ---- */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius: 14px;           /* 卡片/气泡 */
+  --radius-lg: 18px;        /* 大卡片/弹窗 */
+  --radius-pill: 999px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --fs-xs: .74rem;
+  --fs-sm: .8rem;
+  --fs-md: .9rem;
+  --fs-lg: 1.1rem;
+  --fs-xl: 1.5rem;
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, .05), 0 1px 1px rgba(15, 23, 42, .03);
+  --shadow: 0 2px 6px rgba(15, 23, 42, .05), 0 14px 34px -18px rgba(15, 23, 42, .18);
+  --shadow-md: 0 8px 18px -6px rgba(15, 23, 42, .10), 0 22px 46px -24px rgba(15, 23, 42, .20);
+}
+
+/* ---- 全局基底（原散在 App.vue 的 :global 逃逸，统一收到这里） ---- */
+html,
+body,
+#app {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+/* 键盘可达：全站统一的焦点环 */
+:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
+/* 动效降级：尊重系统"减少动态效果" */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* Element Plus 主按钮跟随品牌色（否则仍是 EP 默认蓝） */
+:root {
+  --el-color-primary: #1d9b73;
+  --el-color-primary-light-3: #57b796;
+  --el-color-primary-light-5: #8ecdb8;
+  --el-color-primary-light-7: #bfe3d5;
+  --el-color-primary-light-8: #d7efe6;
+  --el-color-primary-light-9: #e7f4f0;
+  --el-color-primary-dark-2: #0f766e;
+}

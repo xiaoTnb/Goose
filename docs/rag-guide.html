@@ -1,0 +1,1915 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG 完全教学手册 · 从零理解检索增强生成</title>
+<style>
+  :root{
+    --bg:#f6f8fb; --card:#ffffff; --ink:#1f2733; --muted:#6b7686;
+    --line:#e3e8f0; --brand:#2563eb; --brand-soft:#eaf1ff;
+    --goose:#0e9f6e; --goose-soft:#e7f8f0; --goose-ink:#065f46;
+    --warn:#b45309; --warn-soft:#fdf3e7;
+    --purple:#7c3aed; --purple-soft:#f3eeff;
+    --code-bg:#0f172a; --code-ink:#e2e8f0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.75 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:960px;margin:0 auto;padding:32px 24px 100px;}
+  h1{font-size:28px;margin:0 0 4px;}
+  h2{font-size:21px;margin:46px 0 12px;padding-top:10px;border-top:1px solid var(--line);}
+  h3{font-size:17px;margin:26px 0 8px;}
+  h4{font-size:15px;margin:18px 0 6px;color:var(--goose-ink);}
+  p{margin:10px 0;}
+  .sub{color:var(--muted);margin:0 0 8px;font-size:14px;}
+  .lead{font-size:16px;color:var(--muted);background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:8px;padding:12px 16px;margin:18px 0;}
+  .toc{position:fixed;top:20px;right:16px;width:216px;font-size:13px;z-index:10;
+       max-height:calc(100vh - 40px);overflow:auto;}
+  .toc h4{font-size:12px;letter-spacing:1px;color:var(--muted);margin:0 0 8px;text-transform:uppercase;font-weight:700;}
+  .toc a{display:block;color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:6px;margin:1px 0;}
+  .toc a:hover,.toc a.on{color:var(--brand);background:var(--brand-soft);}
+  .toc a.t2{padding-left:20px;font-size:12.5px;}
+  @media(max-width:1300px){.toc{display:none}}
+  .flow{display:flex;flex-direction:column;gap:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0;overflow-x:auto;}
+  .flow.horiz{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;}
+  .node{border:2px solid var(--brand);background:var(--brand-soft);border-radius:10px;padding:10px 16px;text-align:center;font-weight:600;}
+  .node.dark{background:var(--goose-soft);border-color:var(--goose);color:var(--goose-ink);}
+  .node.warn{background:var(--warn-soft);border-color:var(--warn);}
+  .node.purple{background:var(--purple-soft);border-color:var(--purple);}
+  .node small{display:block;font-weight:400;color:var(--muted);font-size:12px;}
+  .arrow{align-self:center;color:var(--muted);font-size:20px;line-height:1;margin:1px 0;white-space:nowrap;}
+  .arrow.s{font-size:16px;margin:0 2px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:16px 0;}
+  .card.tip{border-left:4px solid var(--goose);}
+  .card.warn{border-left:4px solid var(--warn);}
+  .card.q{border-left:4px solid var(--purple);background:var(--purple-soft);}
+  .card h4{margin-top:0;}
+  table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:14px;margin:14px 0;}
+  th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top;}
+  th{background:#f1f5fa;font-weight:600;}
+  tr:last-child td{border-bottom:none;}
+  code{background:#eef2f7;color:#0d47a1;padding:1px 6px;border-radius:5px;font:13px/1.6 "JetBrains Mono",Consolas,monospace;}
+  pre{background:var(--code-bg);color:var(--code-ink);padding:14px 16px;border-radius:10px;overflow:auto;font:13px/1.7 "JetBrains Mono",Consolas,monospace;}
+  pre code{background:none;color:inherit;padding:0;}
+  .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:20px;margin-right:6px;font-weight:600;}
+  .file{background:var(--goose-soft);color:var(--goose-ink);}
+  .con{background:var(--brand-soft);color:var(--brand);}
+  .new{background:var(--purple-soft);color:var(--purple);}
+  ul,ol{margin:8px 0;padding-left:22px;}
+  li{margin:5px 0;}
+  .foot{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;}
+  .ex{font-style:italic;color:var(--goose-ink);background:var(--goose-soft);border-radius:6px;padding:2px 8px;}
+  .calc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:12px 0;font:13.5px/1.9 "JetBrains Mono",Consolas,monospace;overflow-x:auto;}
+  .calc b{color:var(--brand);}
+  .calc em{color:#b45309;font-style:normal;font-weight:600;}
+  .kv{display:grid;grid-template-columns:112px 1fr;gap:4px 14px;font-size:14px;}
+  .kv dt{font-weight:600;color:var(--goose-ink);}
+  .kv dd{margin:0;color:var(--ink);}
+  .anchor{scroll-margin-top:16px;}
+  hr.soft{border:0;border-top:1px dashed var(--line);margin:26px 0;}
+  .hl{background:#fff8dc;padding:0 3px;border-radius:3px;}
+</style>
+</head>
+<body>
+
+<div class="toc" id="toc">
+  <h4>本页目录</h4>
+  <a href="#howto">0. 这份文档怎么用</a>
+  <a href="#glossary">1. ★ 名词急救词典</a>
+  <a href="#what">2. RAG 到底是什么</a>
+  <a href="#map">3. ★ 全流程总图</a>
+  <a href="#ingest">4. 入库侧：文件→知识</a>
+  <a href="#ingest-parse" class="t2">4.1 解析 parse</a>
+  <a href="#ingest-chunk" class="t2">4.2 切块 chunk</a>
+  <a href="#ingest-embed" class="t2">4.3 向量化 embed</a>
+  <a href="#ingest-store" class="t2">4.4 入库与 status 门禁</a>
+  <a href="#vec">5. 检索第一棒：向量召回</a>
+  <a href="#bm25">6. 检索第二棒：BM25</a>
+  <a href="#bm25-why" class="t2">6.1 为什么中文要先分词</a>
+  <a href="#bm25-core" class="t2">6.2 BM25 的三个要素</a>
+  <a href="#bm25-formula" class="t2">6.3 公式拆开看</a>
+  <a href="#bm25-patch" class="t2">6.4 本项目的两个补丁</a>
+  <a href="#rrf">7. 两路怎么合：RRF</a>
+  <a href="#rerank">8. 精排：Rerank</a>
+  <a href="#judge">9. 质检：Judge</a>
+  <a href="#rewrite">10. 改写与重试环</a>
+  <a href="#generate">11. 生成：拼提示词</a>
+  <a href="#selfcheck">12. 自评：Self-RAG</a>
+  <a href="#bypass">13. 四条旁路</a>
+  <a href="#trace">14. ★ 一个真问题走完全程</a>
+  <a href="#params">15. 参数速查表</a>
+  <a href="#tune">16. 调优手册</a>
+  <a href="#verify">17. 怎么自己验证</a>
+  <a href="#faq">18. 常见误解 Q&amp;A</a>
+</div>
+
+<div class="wrap">
+
+<h1>RAG 完全教学手册</h1>
+<p class="sub">从零理解「检索增强生成」· 配套代码：<code>backend/app/ingest/</code> + <code>backend/app/core/</code> · 配套阅读 <code>docs/m2-pipeline-guide.html</code>、<code>docs/m3-engine-guide.html</code>、<code>docs/eval-guide.html</code></p>
+
+<div class="lead">
+<b>一句话：RAG = 先去翻书，再开口回答。</b><br>
+普通大模型是「凭记忆回答」，记忆里没有的东西就会编（幻觉）。RAG 的做法是：把资料切成小块存进数据库，
+用户提问时先把最相关的几块<b>找回来</b>，再把它们塞进提示词里让模型「照着资料回答」。
+本手册把这个过程每一步拆开讲，并把 <b>BM25、召回、向量、RRF、重排</b> 这些黑话一个一个说成人话。
+</div>
+
+<h2 id="howto" class="anchor">0. 这份文档怎么用</h2>
+
+<p>如果你是<b>第一次接触 RAG</b>，按这个顺序读：</p>
+<ol>
+  <li>第 1 节的 <a href="#glossary">名词急救词典</a> —— 扫盲，不用背，混个脸熟。</li>
+  <li>第 3 节的 <a href="#map">全流程总图</a> —— 先建立整体印象。</li>
+  <li>第 14 节的 <a href="#trace">真问题走完全程</a> —— 看一次完整的实际运转。</li>
+  <li>再回头逐节看细节。中途卡在哪个词，回第 1 节查。</li>
+</ol>
+
+<p>如果你是<b>准备给别人讲</b>，建议顺序：2 → 3 → 14 → 5 → 6 → 7 → 9。<span class="tag con">讲点</span>
+「为什么光有向量不够、还要加 BM25」和「RRF 为什么用排名而不是分数」这两个问题最容易讲出彩。</p>
+
+<p>每节都有 <span class="tag file">代码位置</span> 标注，可以对着源码读。</p>
+
+<hr class="soft">
+
+<h2 id="glossary" class="anchor">1. ★ 名词急救词典</h2>
+
+<p>这一节是全篇最重要的一节。RAG 的门槛几乎全在名词上 —— 概念本身不难，但一上来遇到
+<code>BM25</code>、<code>RRF</code>、<code>Rerank</code>、<code>Embedding</code> 就懵了。
+下面每个词都给：<b>英文全称 → 一句话人话 → 类比</b>。</p>
+
+<h3>1.1 最基础的那几个</h3>
+
+<table>
+<tr><th style="width:126px">名词</th><th style="width:200px">英文 / 全称</th><th>人话解释</th></tr>
+<tr>
+  <td><b>RAG</b></td>
+  <td>Retrieval-Augmented Generation<br>检索增强生成</td>
+  <td>先去资料库<b>查</b>（Retrieval），再把查到的内容<b>喂给模型让它生成</b>（Generation）。
+      类比：开卷考试 —— 允许翻书再答题，比闭卷（纯靠记忆）准确得多。</td>
+</tr>
+<tr>
+  <td><b>LLM</b></td>
+  <td>Large Language Model<br>大语言模型</td>
+  <td>就是通义千问、GPT 这类模型。它只会「接着往下写」，<b>它不知道你的知识库里有啥</b> ——
+      所以需要 RAG 把资料递到它眼前。</td>
+</tr>
+<tr>
+  <td><b>幻觉</b></td>
+  <td>Hallucination</td>
+  <td>模型一本正经地编造事实。比如知识库里根本没写价格，模型却答「大约 15 元一只」。
+      RAG 的核心价值之一就是压幻觉：<b>资料里没写，就照着资料说「没写」</b>。</td>
+</tr>
+<tr>
+  <td><b>Embedding</b><br>向量化 / 嵌入</td>
+  <td>Embedding</td>
+  <td>把一段文字变成<b>一串数字</b>（叫向量），让计算机能用数学算「两段文字像不像」。
+      类比：把每句话变成地图上的一个坐标点 —— 意思越接近，点离得越近。</td>
+</tr>
+<tr>
+  <td><b>向量 / 向量库</b></td>
+  <td>Vector / Vector DB</td>
+  <td>那串数字本身叫向量；专门存向量、并且能「找出离我最近的几个点」的数据库叫向量库。
+      本项目用 <b>ChromaDB</b>（本地文件持久化）。</td>
+</tr>
+<tr>
+  <td><b>Chunk</b><br>切块 / 分片</td>
+  <td>Chunk</td>
+  <td>把一篇长文档切成一段一段的小块（本项目每块 ≤600 字）。检索的最小单位是「块」，不是「文档」。
+      类比：不是把整本书塞给你，而是找到最相关的那几页递过去。</td>
+</tr>
+<tr>
+  <td><b>召回</b></td>
+  <td>Recall / Retrieval</td>
+  <td><b>把「可能相关」的东西从库里捞回来的动作。</b>这个词来自传统搜索（信息检索）领域。
+      「召回 5 条」= 捞回 5 条候选。它不保证准确 —— 先广撒网，后面还有精挑细选的环节。</td>
+</tr>
+<tr>
+  <td><b>Top-K</b></td>
+  <td>Top-K</td>
+  <td>「取前 K 条」。召回结果按分数排序，只留最靠前的 K 条。本项目最终 <code>top_k = 8</code>。</td>
+</tr>
+<tr>
+  <td><b>相似度</b></td>
+  <td>Similarity</td>
+  <td>两个向量有多像，通常算 0~1 的分数，越高越像。本项目 <code>score = 1 − 距离</code>，越大越相关。</td>
+</tr>
+</table>
+
+<h3>1.2 检索算法那几个（最容易懵的）</h3>
+
+<table>
+<tr><th style="width:126px">名词</th><th style="width:200px">英文 / 全称</th><th>人话解释</th></tr>
+<tr>
+  <td><b>BM25</b></td>
+  <td><b>B</b>est <b>M</b>atching <b>25</b><br>（论文里叫 Okapi BM25）</td>
+  <td><b>关键词匹配</b>的经典打分算法，本质是 TF-IDF 的改进版。它不关心语义，只数「你问的词在这段话里出现了几次、这个词稀不稀有」。
+      <br>类比：Ctrl+F 的高级版 —— 但会智能加权：「鹅」这种哪都有的词不值钱，「小鹅瘟」这种稀有的词很值钱。
+      <br><em>B 和 M 是 Best Matching，25 是论文里第 25 个迭代公式 —— 不是什么版本号 2.5。</em></td>
+</tr>
+<tr>
+  <td><b>向量检索</b><br>语义检索</td>
+  <td>Vector Search<br>Dense Retrieval</td>
+  <td>靠 Embedding 算「意思像不像」，能处理同义、换说法。
+      <br>你问「怎么让鹅多下蛋」，它能找到写着「提高产蛋率」的段落 —— 一个共同关键词都没有，但意思对上了。</td>
+</tr>
+<tr>
+  <td><b>Hybrid</b><br>混合检索</td>
+  <td>Hybrid Retrieval</td>
+  <td>向量 + BM25 <b>两条路一起跑</b>，再把结果合并。本项目用的就是这个模式。
+      <br>为什么：向量懂语义但不认生僻专名/编号；BM25 认专名但不懂同义。两个互补。</td>
+</tr>
+<tr>
+  <td><b>RRF</b></td>
+  <td>Reciprocal Rank Fusion<br>倒数排名融合</td>
+  <td>把两条路的召回结果合并成一个排名的算法。核心思想：<b>只看「排第几」，不看「多少分」</b>。
+      <br>公式：一个块的得分 = Σ 1/(60 + 它的排名)。两路都排前面的块会赢。</td>
+</tr>
+<tr>
+  <td><b>Rerank</b><br>重排 / 精排</td>
+  <td>Re-ranking<br>用 Cross-Encoder 做</td>
+  <td>对召回来的候选<b>再打一次分，重新排序</b>。因为召回阶段要快（要扫全库），打分必然粗糙；
+      重排只处理几十条，可以慢慢算、算得准。
+      <br>类比：海选（召回，快而糙）→ 决赛（重排，慢而准）。</td>
+</tr>
+<tr>
+  <td><b>Cross-Encoder</b></td>
+  <td>Cross-Encoder<br>vs Bi-Encoder</td>
+  <td>重排为什么更准的技术原因：普通向量检索是 query 和文档<b>各自</b>变成向量（两者没见过面）；
+      重排模型把 <b>(问题, 文档) 拼在一起</b>送进模型，能看到两者的交互，所以准得多 —— 代价是慢。</td>
+</tr>
+<tr>
+  <td><b>jieba</b><br>结巴分词</td>
+  <td>jieba</td>
+  <td>中文分词库。中文写起来没有空格，BM25 要按「词」算分，所以必须先把句子切成词。
+      <br>「小鹅瘟怎么预防」→ <code>小鹅瘟 / 怎么 / 预防</code>。</td>
+</tr>
+<tr>
+  <td><b>停用词</b></td>
+  <td>Stopwords</td>
+  <td>「是、的、了、能、什么」这类<b>哪都出现</b>、没有信息量的词。做检索时直接扔掉，避免噪声。</td>
+</tr>
+<tr>
+  <td><b>IDF</b></td>
+  <td>Inverse Document Frequency<br>逆文档频率</td>
+  <td>一个词在<b>多少篇</b>文档里出现过。出现得越多 → 越不值钱。「鹅」满库都是 → 权重低；「小鹅瘟」很稀有 → 权重高。</td>
+</tr>
+<tr>
+  <td><b>TF</b></td>
+  <td>Term Frequency<br>词频</td>
+  <td>一个词在<b>这一篇</b>里出现了几次。出现越多分越高，但有「饱和」—— 出现 10 次和 100 次差别不大。</td>
+</tr>
+<tr>
+  <td><b>门禁 / 阈值</b></td>
+  <td>Threshold / Gate</td>
+  <td>人为定的分数线，低于它的一律不要。本项目 <code>min_score = 0.45</code> 就是向量通道的绝对下限。</td>
+</tr>
+</table>
+
+<h3>1.3 工程 / 流程那几个</h3>
+
+<table>
+<tr><th style="width:126px">名词</th><th style="width:200px">英文</th><th>人话解释</th></tr>
+<tr><td><b>Judge</b><br>判官 / 质检</td><td>LLM-as-a-Judge</td>
+    <td>让大模型自己当裁判，读一遍「用户问题 + 找到的资料」，判断「这些资料到底能不能回答问题」。
+        这是本项目最有特色的一环。</td></tr>
+<tr><td><b>Rewrite</b><br>改写</td><td>Query Rewriting</td>
+    <td>检索不到好资料时，换个说法重新问。比如「鹅下蛋少咋办」→「提高种鹅产蛋率的饲养管理措施」。</td></tr>
+<tr><td><b>Self-RAG</b><br>自评 / 反思</td><td>Self-Reflective RAG</td>
+    <td>答案生成完<b>再检查一遍</b>：这段话有没有资料支撑？有没有漏答？不达标就提示「部分回答」。</td></tr>
+<tr><td><b>指代消解</b></td><td>Coreference Resolution</td>
+    <td>多轮对话里把「它/这个」补成具体对象。问「它能下多少蛋」→ 补成「狮头鹅能下多少蛋」。</td></tr>
+<tr><td><b>多模态 / VL</b></td><td>Multimodal / Vision-Language</td>
+    <td>能同时理解图片和文字的模型。用户发一张照片问「这是什么病」，先用 VL 模型把图片转成文字描述，再走文本流程。</td></tr>
+<tr><td><b>SSE</b><br>流式</td><td>Server-Sent Events</td>
+    <td>服务器一条一条把结果推给前端的技术。所以回答是「打字机」效果，而不是等全部生成完才显示。</td></tr>
+<tr><td><b>approved</b><br>审核门禁</td><td>status = approved</td>
+    <td>文档入库时要审核通过（<code>approved</code>）才对检索可见。没审核的块引擎完全看不到。</td></tr>
+<tr><td><b>宽召回</b></td><td>candidates</td>
+    <td>为了后面能精排，故意多捞一些（本项目 20 条），而不是只捞最终的 8 条。</td></tr>
+</table>
+
+<div class="card tip">
+<h4>读完这三张表，你其实已经能听懂 80% 的 RAG 讨论了</h4>
+<p style="margin-bottom:0">用一句话把刚才的词串起来：<br>
+<b>把文档切块（Chunk）→ 算成向量（Embedding）存进向量库 → 提问时同时用向量检索和 BM25 关键词检索召回（Recall）一批候选 →
+用 RRF 合并两路排名 → 用 Rerank 精排取 Top-K → 让 Judge 判断这些资料能不能答 → 能答就生成，不能答就 Rewrite 改问法再来一遍 →
+生成后用 Self-RAG 自评一遍。</b></p>
+</div>
+
+<hr class="soft">
+
+<h2 id="what" class="anchor">2. RAG 到底是什么</h2>
+
+<h3>2.1 没有 RAG 会怎样</h3>
+
+<div class="flow">
+  <div class="node">🙋 用户提问<br><small>「小鹅瘟怎么预防？」</small></div>
+  <div class="arrow">▼</div>
+  <div class="node warn">🤖 纯大模型（闭卷）<br><small>只靠训练时的记忆回答</small></div>
+  <div class="arrow">▼</div>
+  <div class="node warn">😱 三种翻车<br><small>编造 / 过时 / 答不了你的私有知识</small></div>
+</div>
+
+<p>三个具体问题：</p>
+<ol>
+  <li><b>它不知道你的资料。</b>鹅养殖的专业知识、学校的办事流程，模型训练时没见过，问它就是瞎猜。</li>
+  <li><b>会编（幻觉）。</b>模型被训练成「一定要给出答案」，所以宁可编一个也不说「不知道」。</li>
+  <li><b>没法知道它说的对不对。</b>没有出处，没法核对。</li>
+</ol>
+
+<h3>2.2 有 RAG 之后</h3>
+
+<div class="flow">
+  <div class="node">🙋 用户提问</div>
+  <div class="arrow">▼</div>
+  <div class="node dark">📚 <b>检索</b> Retrieval<br><small>去知识库把最相关的几块捞回来</small></div>
+  <div class="arrow">▼</div>
+  <div class="node dark">✍️ <b>生成</b> Generation<br><small>把「问题 + 捞到的资料」一起塞给模型</small></div>
+  <div class="arrow">▼</div>
+  <div class="node">✅ 有出处的回答<br><small>「依据：小鹅瘟段 · 来源 knowledge.md」</small></div>
+</div>
+
+<p>关键变化在于：<b>模型从「凭记忆答」变成了「照着材料答」</b>。材料是检索来的，有出处、可核对、可更新 ——
+换个知识库内容，答案立刻跟着变，<b>不用重新训练模型</b>。</p>
+
+<div class="card">
+<h4>把 RAG 比作开卷考试</h4>
+<div class="kv">
+  <dt>考生</dt><dd>大语言模型（会写字，但不记得细节）</dd>
+  <dt>课本</dt><dd>你的知识库（切好块、编好索引）</dd>
+  <dt>翻书动作</dt><dd><b>检索</b> —— 时间有限，只能翻到最相关的几页</dd>
+  <dt>抄书答题</dt><dd><b>生成</b> —— 照着翻到的那几页组织答案</dd>
+  <dt>考后检查</dt><dd><b>自评</b> —— 对照课本看有没有超纲乱写</dd>
+</div>
+<p style="margin-bottom:0">所以 RAG 系统的质量，<b>七成取决于「翻书翻得准不准」</b>，三成取决于「抄得好不好」。
+这也解释了为什么本项目在检索侧（BM25 / RRF / Rerank / 判官）花了这么多功夫。</p>
+</div>
+
+<hr class="soft">
+
+<h2 id="map" class="anchor">3. ★ 全流程总图</h2>
+
+<p>整张图分上下两条线：<b>上面是「入库」（离线，把资料变成知识）</b>，
+<b>下面是「问答」（在线，每次提问都跑一遍）</b>。先看这张，再往下看细节。</p>
+
+<div class="flow">
+<svg viewBox="0 0 940 700" width="100%" height="auto" role="img" aria-label="RAG 全流程总图" style="max-width:100%;min-width:860px">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7686"/>
+    </marker>
+    <marker id="arrp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/>
+    </marker>
+    <style>
+      .t{font:600 13px/1.4 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;fill:#1f2733;text-anchor:middle;}
+      .s{font:11px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;fill:#5b6673;text-anchor:middle;}
+      .sec{font:700 12px/1.4 "Microsoft YaHei",sans-serif;fill:#2563eb;letter-spacing:.5px;}
+      .b{fill:#eaf1ff;stroke:#2563eb;stroke-width:2;}
+      .g{fill:#e7f8f0;stroke:#0e9f6e;stroke-width:2;}
+      .w{fill:#fdf3e7;stroke:#b45309;stroke-width:2;}
+      .p{fill:#f3eeff;stroke:#7c3aed;stroke-width:2;}
+      .ln{fill:none;stroke:#6b7686;stroke-width:1.6;marker-end:url(#arr);}
+      .lnp{fill:none;stroke:#7c3aed;stroke-width:1.6;stroke-dasharray:5 4;marker-end:url(#arrp);}
+    </style>
+  </defs>
+
+  <text class="sec" x="24" y="26">【离线·入库】资料怎么变成「能被检索的知识」</text>
+
+  <rect class="b" x="40" y="44" width="150" height="46" rx="8"/>
+  <text class="t" x="115" y="66">📄 原始文件</text>
+  <text class="s" x="115" y="82">md / docx / pdf</text>
+
+  <rect class="b" x="230" y="44" width="150" height="46" rx="8"/>
+  <text class="t" x="305" y="66">① 解析 parse</text>
+  <text class="s" x="305" y="82">→ 纯文本（扫描件走 OCR）</text>
+
+  <rect class="b" x="420" y="44" width="150" height="46" rx="8"/>
+  <text class="t" x="495" y="66">② 切块 chunk</text>
+  <text class="s" x="495" y="82">≤600 字 / 重叠 80</text>
+
+  <rect class="g" x="610" y="44" width="150" height="46" rx="8"/>
+  <text class="t" x="685" y="66">③ 向量化 embed</text>
+  <text class="s" x="685" y="82">文字 → 一串数字</text>
+
+  <rect class="g" x="800" y="44" width="120" height="46" rx="8"/>
+  <text class="t" x="860" y="66">④ 存入</text>
+  <text class="s" x="860" y="82">ChromaDB</text>
+
+  <path class="ln" d="M190 67 L226 67"/>
+  <path class="ln" d="M380 67 L416 67"/>
+  <path class="ln" d="M570 67 L606 67"/>
+  <path class="ln" d="M760 67 L796 67"/>
+
+  <rect class="w" x="610" y="112" width="310" height="34" rx="8"/>
+  <text class="t" x="765" y="134" style="font-size:12px">⚠ 每块带 status 标签，只有 approved 对检索可见</text>
+
+  <text class="sec" x="24" y="188">【在线·问答】每次提问都跑一遍这条链</text>
+
+  <rect class="b" x="40" y="206" width="120" height="46" rx="8"/>
+  <text class="t" x="100" y="228">🙋 用户提问</text>
+  <text class="s" x="100" y="244">文字 / 图片 / 附件</text>
+
+  <rect class="p" x="190" y="206" width="120" height="46" rx="8"/>
+  <text class="t" x="250" y="228">多模态转写</text>
+  <text class="s" x="250" y="244">图片→文字（有图才走）</text>
+
+  <rect class="p" x="340" y="206" width="120" height="46" rx="8"/>
+  <text class="t" x="400" y="228">指代消解</text>
+  <text class="s" x="400" y="244">「它」→具体对象</text>
+
+  <path class="ln" d="M160 229 L186 229"/>
+  <path class="ln" d="M310 229 L336 229"/>
+  <path class="lnp" d="M460 229 L518 229"/>
+
+  <rect x="524" y="176" width="392" height="272" rx="12" fill="#f8fafc" stroke="#c0c9d6" stroke-dasharray="6 4"/>
+  <text class="t" x="720" y="198" style="fill:#2563eb">▣ 混合检索（一个节点，内部 6 步）</text>
+
+  <rect class="b" x="540" y="212" width="108" height="40" rx="7"/>
+  <text class="t" x="594" y="232" style="font-size:12px">查询向量化</text>
+  <text class="s" x="594" y="246">embedding</text>
+
+  <rect class="b" x="664" y="212" width="108" height="40" rx="7"/>
+  <text class="t" x="718" y="232" style="font-size:12px">jieba 分词</text>
+  <text class="s" x="718" y="246">中文切词</text>
+
+  <rect class="g" x="540" y="272" width="108" height="40" rx="7"/>
+  <text class="t" x="594" y="292" style="font-size:12px">向量召回</text>
+  <text class="s" x="594" y="306">语义 · min_score 门禁</text>
+
+  <rect class="g" x="664" y="272" width="108" height="40" rx="7"/>
+  <text class="t" x="718" y="292" style="font-size:12px">BM25 召回</text>
+  <text class="s" x="718" y="306">关键词 · 领域词典</text>
+
+  <rect class="g" x="800" y="272" width="100" height="40" rx="7"/>
+  <text class="t" x="850" y="292" style="font-size:12px">RRF 融合</text>
+  <text class="s" x="850" y="306">合并两路排名</text>
+
+  <rect class="g" x="540" y="336" width="164" height="40" rx="7"/>
+  <text class="t" x="622" y="356" style="font-size:12px">宽召回 20 条候选</text>
+  <text class="s" x="622" y="370">candidates</text>
+
+  <rect class="g" x="724" y="336" width="176" height="40" rx="7"/>
+  <text class="t" x="812" y="356" style="font-size:12px">Rerank 精排 → Top-8</text>
+  <text class="s" x="812" y="370">gte-rerank-v2</text>
+
+  <path class="ln" d="M648 232 L660 232"/>
+  <path class="ln" d="M594 252 L594 268"/>
+  <path class="ln" d="M718 252 L718 268"/>
+  <path class="ln" d="M648 292 L660 292"/>
+  <path class="ln" d="M772 292 L796 292"/>
+  <path class="ln" d="M850 312 L850 330 L820 330 L820 333"/>
+  <path class="ln" d="M594 312 L594 330 L560 330 L560 333"/>
+  <path class="ln" d="M704 356 L720 356"/>
+  <text class="s" x="622" y="398" style="fill:#b45309">精排关闭/失败 → 退回 RRF 排序</text>
+  <text class="s" x="812" y="398" style="fill:#b45309">只保留 approved 的块</text>
+
+  <rect class="w" x="524" y="478" width="200" height="52" rx="8"/>
+  <text class="t" x="624" y="500">🔍 判官判定 Judge</text>
+  <text class="s" x="624" y="518">资料到底能不能答这个问题？</text>
+
+  <rect class="w" x="784" y="478" width="150" height="52" rx="8"/>
+  <text class="t" x="859" y="500">↩ 改写问法</text>
+  <text class="s" x="859" y="518">换个角度再检索</text>
+
+  <path class="ln" d="M760 356 L760 400 L624 400 L624 474"/>
+  <path class="ln" d="M724 504 L780 504"/>
+  <text class="s" x="752" y="496" style="fill:#b45309">未通过</text>
+  <path class="ln" d="M859 478 L859 440 L470 440 L470 250 L520 250"/>
+  <text class="s" x="640" y="434" style="fill:#b45309">绕回检索重来（最多 3 轮）</text>
+
+  <rect class="g" x="230" y="478" width="200" height="52" rx="8"/>
+  <text class="t" x="330" y="500">✍️ 生成回答</text>
+  <text class="s" x="330" y="518">把资料拼进提示词，逐字流式输出</text>
+
+  <rect class="g" x="40" y="478" width="150" height="52" rx="8"/>
+  <text class="t" x="115" y="500">✅ 自评核查</text>
+  <text class="s" x="115" y="518">答案有资料支撑吗</text>
+
+  <rect class="b" x="40" y="580" width="330" height="46" rx="8"/>
+  <text class="t" x="205" y="602">📤 返回回答 + 引用来源 + 耗时</text>
+  <text class="s" x="205" y="618">带「部分回答」提示（自评不达标时）</text>
+
+  <path class="ln" d="M524 504 L434 504"/>
+  <path class="ln" d="M230 504 L194 504"/>
+  <path class="ln" d="M115 530 L115 576"/>
+  <path class="lnp" d="M540 590 L400 590 L60 590 L60 632 L900 632 L900 300 L740 300"/>
+  <text class="s" x="470" y="648" style="fill:#7c3aed">旁路：库内无命中且无附件 → 联网搜索兜底，搜到的资料直接进生成</text>
+</svg>
+</div>
+
+<div class="card warn">
+<h4>看图时的三个易错点</h4>
+<ol style="margin-bottom:0">
+  <li><b>「混合检索」是一个节点，不是一个步骤。</b>图里那个虚线大框里的 6 步全都发生在代码里的
+      <code>retrieve()</code> 一个函数里。对外只表现为一个「检索」动作。</li>
+  <li><b>入库和问答是两条独立的时间线。</b>入库是离线的（传一份文档、审核一次）；问答是在线的（每次提问都跑）。
+      所以「为什么我问它答不上来」多半不是生成模型的问题，而是入库侧资料没覆盖到。</li>
+  <li><b>判官在生成之前。</b>先确认资料够用，再动笔写答案 —— 顺序反了就没意义了（写完再说资料不够，白花一次生成）。</li>
+</ol>
+</div>
+
+<hr class="soft">
+
+<h2 id="ingest" class="anchor">4. 入库侧：文件怎么变成「能被检索的知识」</h2>
+
+<p><span class="tag file">代码位置</span><code>backend/app/ingest/</code> ——
+<code>parser.py</code>（解析）、<code>chunker.py</code>（切块）、<code>pipeline.py</code>（向量化 + 入库）。</p>
+
+<h3 id="ingest-parse">4.1 解析 parse：任何格式 → 纯文本</h3>
+
+<p>大模型只吃文本，所以第一步必须把 <code>.pdf</code> / <code>.docx</code> / <code>.md</code> 统统变成字符串。
+入口是 <code>parse_to_text(file_path)</code>，按后缀分发：</p>
+
+<table>
+<tr><th style="width:120px">格式</th><th style="width:230px">做法</th><th>难点</th></tr>
+<tr><td><code>.md</code> / <code>.txt</code></td><td>直接读文本</td><td>没有，本来就纯文本</td></tr>
+<tr><td><code>.docx</code></td><td>用 <code>python-docx</code> 取所有段落</td><td>丢掉格式（加粗/表格结构），但正文能拿全</td></tr>
+<tr><td><code>.pdf</code></td><td>用 <code>pypdf</code> 逐页提字</td><td><b>扫描件没有文字层</b> —— 它是一张图片，提不出任何字</td></tr>
+</table>
+
+<div class="card warn">
+<h4>PDF 的坑：怎么判断「这是扫描件」</h4>
+<p>扫描件（拍照/复印出来的 PDF）里没有可提取的文字层，必须走 <b>OCR</b>（把页面渲染成图片交给视觉模型识别）。
+但 OCR 又慢又费钱，所以<b>不能无脑 OCR 每一页</b>。</p>
+<p>天真做法是「一页提取到的字数少于 20 个 → 当成扫描件」。但这样会误伤 ——
+一张以图表为主的正常页，本来就没多少字，会被误判成扫描件拉去 OCR。</p>
+<p><b>本项目的双特征判定</b>（<code>_is_likely_scanned</code>）：同时满足两条才算扫描件</p>
+<ol>
+  <li>提取到的有效字数 &lt; 20 <b>且</b></li>
+  <li>这一页有一张覆盖面积 ≥85% 的「满幅图」</li>
+</ol>
+<p style="margin-bottom:0">第二条的意思就是「整页就是一张图」—— 这才是扫描件的真实长相。</p>
+</div>
+
+<h3 id="ingest-chunk" class="anchor">4.2 切块 chunk：为什么要切，怎么切</h3>
+
+<h4>为什么不能把整篇文档当成一个单位</h4>
+<ol>
+  <li><b>模型读不下那么多。</b>一次塞一整个知识库是不可能的，上下文窗口有限。</li>
+  <li><b>粒度太粗，检索就不准。</b>假设整篇 5000 字的文档算一个向量，这个向量等于把文中所有话题「平均」了一遍。
+      你问产蛋，它匹配上的可能是文中主打的分娩育雏 —— 分数不高不低，很模糊。</li>
+  <li><b>浪费。</b>只用到其中一段话，却要把整篇塞进提示词，烧钱又稀释重点。</li>
+</ol>
+
+<div class="card tip">
+<h4>一句话记住切块的价值</h4>
+<p style="margin-bottom:0">切块把「一篇文章 = 一个向量」变成「一段话 = 一个向量」。
+向量越精准地代表<b>一个具体话题</b>，检索就越能命中要害。<b>检索的最小单位是块，不是文档。</b></p>
+</div>
+
+<h4>本项目的切法：标题分节 + 段落贪心聚合</h4>
+
+<pre><code># domains/goose/config.yaml
+chunk:
+  max_chars: 600     # 每块最多 600 个字符
+  overlap: 80        # 相邻块之间重叠 80 个字符</code></pre>
+
+<p>算法（<code>chunker.py</code>）三条规则：</p>
+<ol>
+  <li><b>遇到 <code>#</code> 标题</b> → 结束当前块，标题记下来，新块从空开始。<br>
+      <small>注意：是「按行」判标题，不是「按段落」判 —— 因为「标题后紧跟正文」是常见写法，按段落判会把正文并进标题导致丢失。</small></li>
+  <li><b>遇到空行</b> → 一个段落结束。</li>
+  <li><b>把段落往当前块里塞</b>，塞不下（超过 600 字）就先输出、留 80 字重叠。</li>
+</ol>
+
+<h4>为什么要留「重叠」</h4>
+
+<div class="calc">
+原文：…<b>A 段讲完了。</b>B 段第一句很关键，<em>紧接着还有后半句。</em>…<br><br>
+无重叠切块 →&nbsp; 块1 = [A段…B段第一句很关键]&nbsp;&nbsp;&nbsp;&nbsp; 块2 = [紧接着还有后半句…]<br>
+<em>被切断的这句话，语义被撕成两半，两块都不完整。</em><br><br>
+有 80 字重叠 → 块1 = […B段第一句很关键，紧接着还有后半句]&nbsp;&nbsp; ← 完整保留<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 块2 = […紧接着还有后半句…]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ← 也完整
+</div>
+
+<p>重叠让「跨边界的一句话」至少在某一块里是完整的，代价是存储量略微增加（80/600 ≈ 13%）。</p>
+
+<div class="card">
+<h4>每块还带一个 title</h4>
+<p>块不只是文字，还带元数据。<code>title</code> 的来源：有 <code>#</code> 章节标题就用章节名；
+<span class="tag con">docx / 纯文本场景</span>没有标题，就取这一块的<b>首句</b>兜底。</p>
+<p style="margin-bottom:0">为什么需要 title？两个用途：① 前端引用来源能显示「依据：小鹅瘟段」而不是一片空白；
+② 评测的 Hit Rate@5 判分就是靠 <b>title 是否命中期望关键词</b>来判断「这块是不是相关的」（见 <code>eval-guide.html</code>）。</p>
+</div>
+
+<h3 id="ingest-embed" class="anchor">4.3 向量化 embed：文字变成数字</h3>
+
+<h4>Embedding 到底做了什么</h4>
+
+<p>一个 Embedding 模型就是一个函数：<b>输入一段文字，输出一串浮点数</b>（本项目用阿里的
+<code>text-embedding-v3</code>，输出上千个数字）。关键在于它是<b>训练出来</b>的，所以数字本身没有含义，
+但「两串数字的距离」有含义。</p>
+
+<div class="calc">
+"鹅"&nbsp;&nbsp; → [ 0.21, −0.55,&nbsp; 0.83, … ]<br>
+"鸭"&nbsp;&nbsp; → [ 0.19, −0.51,&nbsp; 0.79, … ]&nbsp;&nbsp; ← 和「鹅」很接近（都是水禽）<br>
+"汽车" → [−0.72,&nbsp; 0.31, −0.44, … ]&nbsp;&nbsp; ← 离得远<br><br>
+<b>距离近 = 意思像</b>。这是向量检索的全部原理。
+</div>
+
+<div class="card tip">
+<h4>为什么向量检索能处理「换个说法」</h4>
+<p>因为训练时模型见过大量「意思相同但用词不同」的句子对，学会了把它们映射到相近的位置。</p>
+<p style="margin-bottom:0">你问「怎么让鹅多下蛋」→ 可能命中写着「提高<b>产蛋率</b>的饲养管理」的段落。
+两句话一个共同词都没有，但向量位置接近。<b>这是 BM25 做不到的</b> —— 第 6 节会讲。</p>
+</div>
+
+<h4>一个工程细节：分批调用</h4>
+
+<pre><code># pipeline.py
+EMBED_MODEL = "text-embedding-v3"
+_EMBED_BATCH = 10        # 该模型单次调用的输入上限</code></pre>
+
+<p>文档会切出几十上百个块，要全部向量化。分批策略里记着两个教训：</p>
+<ul>
+  <li><b>不要循环里一条一条调</b> —— 几十次网络请求，又慢又容易触发限流。</li>
+  <li><b>也不要一次性全塞进去</b> —— 超过模型单次 batch 上限会直接报 <code>InvalidParameter</code>。</li>
+</ul>
+<p>所以按 10 条一批切开，调用完按原顺序拼回。</p>
+
+<h3 id="ingest-store" class="anchor">4.4 入库与 status 门禁</h3>
+
+<p>向量算完之后，用 <code>upsert</code> 写进 ChromaDB 的一个「集合」（collection）。
+本项目每个领域一个集合：鹅养殖是 <code>goose_kb</code>，学生事务是 <code>student_kb</code>。</p>
+
+<p>每条记录有四个部分：</p>
+
+<table>
+<tr><th style="width:130px">字段</th><th>内容</th><th>用途</th></tr>
+<tr><td><code>id</code></td><td><code>md5(doc_id + 块内容)</code></td><td>掺入文档身份，保证每文档的块唯一；同时挡住重复内容的块</td></tr>
+<tr><td><code>documents</code></td><td>块的正文字符串</td><td>检索命中后要把它塞进提示词</td></tr>
+<tr><td><code>embeddings</code></td><td>那串数字</td><td>算相似度用</td></tr>
+<tr><td><code>metadatas</code></td><td>title / source / doc_id / <b>status</b> / created_at</td><td>展示来源、按审核状态过滤</td></tr>
+</table>
+
+<div class="card warn">
+<h4><code>status</code> 门禁 —— 一个容易被忽略但很重要的设计</h4>
+<p>每块都有一个审核状态，检索时<b>永远只查 <code>status = approved</code> 的块</b>：</p>
+<table style="margin-bottom:8px">
+<tr><th style="width:110px">状态</th><th>含义</th><th>引擎能看到吗</th></tr>
+<tr><td><code>approved</code></td><td>审核通过，参与检索</td><td>✅ 能</td></tr>
+<tr><td><code>rejected</code></td><td>审核拒绝</td><td>❌ 不能</td></tr>
+<tr><td><code>hidden</code></td><td>审核通过但管理员关了检索开关（块还在库里）</td><td>❌ 不能</td></tr>
+<tr><td><code>pending</code></td><td>待审核（正常流程不会走到）</td><td>❌ 不能</td></tr>
+</table>
+<p style="margin-bottom:0">这不是「前端隐藏按钮」那种软控制，而是写在检索语句里的硬过滤
+（<code>where={"status": "approved"}</code>）—— 未审核的资料在数据层就对引擎不存在，不可能被答出来。</p>
+</div>
+
+<h3>4.5 顺便说清：块和文档的关系</h3>
+
+<div class="flow horiz">
+  <div class="node">📄 一份 pdf<br><small>doc_id = a3f9…</small></div>
+  <div class="arrow s">→</div>
+  <div class="node dark">块1<br><small>id = md5(a3f9:…)</small></div>
+  <div class="arrow s">+</div>
+  <div class="node dark">块2</div>
+  <div class="arrow s">+</div>
+  <div class="node dark">块3</div>
+  <div class="arrow s">…</div>
+  <div class="node dark">块 N</div>
+</div>
+
+<p>审核是<b>按文档整体改</b>的：改一份文档的 status，会把它下面所有块一起改。
+因为 ID 里掺了 <code>doc_id</code>，所以不同文档即使有完全相同的文字也会各存一份 ——
+好处是「文档 A 审核通过」不会影响「文档 B 还是待审」。</p>
+
+<hr class="soft">
+
+<h2 id="vec" class="anchor">5. 检索第一棒：向量召回</h2>
+
+<p><span class="tag file">代码位置</span><code>backend/app/core/retrievers.py</code> 的 <code>retrieve()</code> 函数。</p>
+
+<h3>5.1 余弦相似度：怎么算「像不像」</h3>
+
+<p>两个向量的相似度有好几种算法，本项目用<b>余弦相似度</b>（ChromaDB 的 <code>hnsw:space = cosine</code>）。</p>
+
+<div class="card">
+<h4>直觉：只看方向，不看长短</h4>
+<p>把向量看成从原点射出去的一支箭。<b>余弦相似度 = 两支箭夹角的余弦值</b>，衡量的是「方向是否一致」。</p>
+<table style="margin-bottom:8px">
+<tr><th style="width:130px">夹角</th><th style="width:110px">余弦值</th><th>含义</th></tr>
+<tr><td>0°（同一方向）</td><td>1.0</td><td>意思完全相同</td></tr>
+<tr><td>60°</td><td>0.5</td><td>有点关系</td></tr>
+<tr><td>90°（垂直）</td><td>0.0</td><td>毫无关系</td></tr>
+<tr><td>180°（相反）</td><td>−1.0</td><td>意义相反</td></tr>
+</table>
+<p style="margin-bottom:0">为什么用余弦而不是欧氏距离？因为余弦<b>不受文本长短影响</b> —— 一段 50 字和一段 500 字的同类内容，
+向量长度可能差很多，但方向一致，余弦照样是 1.0。</p>
+</div>
+
+<p>代码里的换算关系（值得记住）：</p>
+<pre><code># Chroma 返回的是「距离」（distance = 1 − 余弦相似度）
+# 所以项目里统一换算成「分数」，越大越相关：
+"score": round(1 - float(res["distances"][0][i]), 4)</code></pre>
+
+<p>于是 <code>score</code> 落在 0~1 之间，<b>越大越像</b>。</p>
+
+<h3>5.2 min_score 门禁：给相似度划一条及格线</h3>
+
+<div class="card warn">
+<h4>为什么必须有这条线</h4>
+<p>向量检索有个阴险的行为：<b>它永远会返回 top_k 条结果，哪怕库里的东西完全不相关。</b></p>
+<p>你问「今天广州天气怎么样」，库里只有鹅养殖知识，它照样给你 8 条「最像」的 ——
+分数可能只有 0.2，但排序上它们确实是最靠前的。</p>
+<p style="margin-bottom:0">如果不管分数直接拿去生成，模型看到「有资料」，就会硬着头皮编一个答案 ——
+<b>库外问题被答成内容，根因就在这里</b>。</p>
+</div>
+
+<pre><code>retrieve:
+  min_score: 0.45    # 绝对相似度下限
+  # 注释里的实测依据：无意义/无关输入 &lt; 0.40，正常问题 &gt; 0.57</code></pre>
+
+<p>低于 0.45 的块直接丢弃。这样「3」这种无意义输入就搜不到任何资料，引擎会走到「诚实拒答」路径。</p>
+
+<div class="card tip">
+<h4>0.45 这个数是怎么来的</h4>
+<p style="margin-bottom:0">不是拍的，是<b>实测两条分布的中间地带</b>：拿一批正常问题跑一遍，看相似度落在哪（都 &gt;0.57）；
+再拿一批无关输入跑一遍，看落在哪（都 &lt;0.40）。中间取 0.45，两边都留了余量。
+<b>换领域、换 embedding 模型，这个数必须重新测。</b></p>
+</div>
+
+<h3>5.3 向量检索的天生短板</h3>
+
+<p>向量很擅长语义，但有两类东西它天生不敏感：</p>
+
+<table>
+<tr><th style="width:160px">类型</th><th>例子</th><th>为什么向量会漏</th></tr>
+<tr><td><b>专有名词 / 实体名</b></td>
+    <td>「小鹅瘟」「狮头鹅」「皖西白鹅」</td>
+    <td>这些词的向量位置和其它鹅病/鹅种挤在一起。问「小鹅瘟」，可能把「大肠杆菌病」的段落排前面 —— 都是鹅病，语义空间里就是邻近的。</td></tr>
+<tr><td><b>编号 / 型号 / 数字</b></td>
+    <td>「第四条规定」「型号 A-12」「38.1 度」</td>
+    <td>数字和编号在语义空间里几乎没有区分度，改一位数字向量几乎不动。</td></tr>
+</table>
+
+<div class="card">
+<h4>一个真实对照</h4>
+<p>问「<b>小鹅瘟</b>怎么预防」：</p>
+<ul style="margin-bottom:0">
+  <li><b>向量通道</b>可能给出：鹅病防治总论、大肠杆菌病、禽流感 …（都是「鹅病」话题，语义都挺近）</li>
+  <li><b>BM25 通道</b>精确命中：所有含「小鹅瘟」三个字的段落 —— 因为这三个字就在那里写着。</li>
+</ul>
+</div>
+
+<p>这就是<b>为什么单靠向量不够，必须再加一路关键词检索</b>。下一节。</p>
+
+<hr class="soft">
+
+<h2 id="bm25" class="anchor">6. 检索第二棒：BM25 关键词召回</h2>
+
+<p><span class="tag file">代码位置</span><code>retrievers.py</code> 的 <code>bm25_retrieve()</code> / <code>_tokenize()</code> /
+<code>_load_domain_words()</code>；用的是第三方库 <code>rank_bm25</code> 的 <code>BM25Okapi</code>。</p>
+
+<h3 id="bm25-why">6.1 先解决：为什么中文必须先分词</h3>
+
+<p>BM25 是按「词」算分的。英文单词之间有空格，切词很简单；<b>中文写起来没有空格</b>，
+「小鹅瘟怎么预防」在计算机眼里就是 7 个字连成一串。所以必须先切：</p>
+
+<div class="calc">
+jieba 分词：&nbsp; 小鹅瘟怎么预防&nbsp; →&nbsp; <b>[小鹅瘟]</b> [怎么] [预防]<br><br>
+如果不分词，BM25 收到的就是<b>每一个汉字</b>：<br>
+小 / 鹅 / 瘟 / 怎 / 么 / 预 / 防&nbsp;&nbsp;&nbsp;&nbsp; →&nbsp; 噪音极大，「鹅」这个字在鹅知识库里到处都是 → 算出来全是垃圾分
+</div>
+
+<div class="card warn">
+<h4>坑：jieba 的默认词典会把领域词切碎</h4>
+<p>jieba 的通用词典里没有「小鹅瘟」这个词，它会按最常见的切法切成：</p>
+<div class="calc">小鹅瘟疫苗&nbsp; →&nbsp;&nbsp; 鹅 / 瘟疫 / 苗&nbsp;&nbsp;&nbsp;&nbsp; <em>❌ 这一步切错，后面全废</em></div>
+<p>切碎之后 BM25 匹配的就是「鹅」「瘟疫」「苗」这些泛词，等于<b>这个通道白瞎了</b>。</p>
+<p><b>解法</b>：把领域词注册进 jieba 的词典（<code>jieba.add_word()</code>），
+词表写在 <code>config.yaml</code> 里（core 只读配置，不硬编码领域词）：</p>
+<pre style="margin-bottom:0"><code># domains/goose/config.yaml
+keywords: [小鹅瘟, 鹅瘟疫苗, 高免血清, 狮头鹅, 四川白鹅, 皖西白鹅, 太湖鹅,
+           雏鹅, 种鹅, 产蛋率, 孵化率, 反季节繁殖, 青贮饲料, 曲霉菌病, ...]</code></pre>
+</div>
+
+<h3 id="bm25-core">6.2 BM25 的三个要素（这是理解它的钥匙）</h3>
+
+<p>BM25 要回答的问题是：<b>「这段话，对这个问题来说，有多相关？」</b>
+答案由三个因素共同决定。</p>
+
+<h4>要素一：TF —— 这个词在这段话里出现了几次</h4>
+
+<p>出现越多，说明这段话越是在讲这件事。但<b>不是线性增长</b>：出现 1 次到 2 次，提升很大；
+出现 10 次到 11 次，几乎没区别。</p>
+
+<div class="calc">
+为什么？因为「出现 10 次的文档」和「出现 11 次的文档」，在「讲不讲这件事」上没有本质差别。<br>
+如果线性算分，一段话只要把关键词重复 50 遍就能霸榜 —— <em>这个现象叫「词频淹没」</em>。<br>
+所以 BM25 用了<b>饱和曲线</b>（由参数 <b>k1</b> 控制，默认 1.5）：分数会越涨越慢，最终封顶。
+</div>
+
+<h4>要素二：IDF —— 这个词在全库里稀不稀有</h4>
+
+<p>这是 BM25 最聪明的一点。<b>越罕见的词，命中它越有意义。</b></p>
+
+<div class="calc">
+在「鹅养殖知识库」里：<br>
+"鹅"&nbsp;&nbsp;&nbsp;&nbsp; → 出现在 90% 的块里&nbsp;&nbsp; → <b>IDF 极低</b>（几乎等于废话）<br>
+"预防"&nbsp;&nbsp; → 出现在 40% 的块里&nbsp;&nbsp; → IDF 低<br>
+"小鹅瘟" → 出现在 3% 的块里&nbsp;&nbsp;&nbsp; → <b>IDF 很高</b>（命中它就基本锁定了）<br><br>
+所以：命中了「鹅」不算本事，命中「小鹅瘟」才算。
+</div>
+
+<h4>要素三：文档长度归一化 —— 长文档天然占便宜，要罚</h4>
+
+<p>一段 3000 字的文本，命中任何词的次数都比 300 字的多。<b>如果不修正，BM25 会系统性偏向长文档。</b></p>
+
+<p>所以要按文档长度做调整，由参数 <b>b</b> 控制（默认 0.75）：
+<code>b = 0</code> 完全不归一化，<code>b = 1</code> 完全按长度比例归一化。</p>
+
+<h3 id="bm25-formula">6.3 公式拆开看</h3>
+
+<div class="calc" style="font-size:13.5px;line-height:2.2">
+Score(问题, 文档) = Σ<sub>每个查询词 t</sub>&nbsp; IDF(t) × <em>[&nbsp; tf × (k1 + 1)&nbsp; /&nbsp; ( tf + k1 × (1 − b + b × 文档长度/平均长度) )&nbsp;]</em>
+</div>
+
+<div class="kv">
+  <dt>Σ</dt><dd>把问题里<b>每个词</b>的得分加起来</dd>
+  <dt>IDF(t)</dt><dd>「这个词多稀有」的权重 —— 稀有词贡献大</dd>
+  <dt>tf</dt><dd>这个查询词在这篇文档里出现了几次</dd>
+  <dt>k1 = 1.5</dt><dd>控制 TF 的<b>饱和速度</b>。越大越鼓励重复出现（涨得慢、上限高）</dd>
+  <dt>b = 0.75</dt><dd>控制<b>长度惩罚力度</b>。0 = 不惩罚，1 = 完全按长度比例惩罚</dd>
+  <dt>长度比</dt><dd>这篇文档长度 ÷ 全库平均长度</dd>
+</div>
+
+<p>整条中括号的意思：<b>tf 涨到一定程度就封顶（饱和），同时文档越长这个值被压得越低</b>。</p>
+
+<div class="card">
+<h4>不用会算，理解直觉就够</h4>
+<p style="margin-bottom:0">「这段话里出现了我关心的<b>稀有词</b>（IDF 高），出现了<b>不止一次</b>（TF 有贡献），
+而且这段话<b>不是很长</b>（没靠篇幅堆砌）→ 它很可能就是我要找的。」</p>
+</div>
+
+<h4>本项目的一个处理：把分数归一化到 0~1</h4>
+
+<pre><code># bm25_retrieve() 尾部
+mx = max(scores[i] for i in top) or 1.0
+return [{**chunks[i], "score": round(float(scores[i] / mx), 4)} for i in top]</code></pre>
+
+<p>BM25 的原始分<b>没有上限</b>（可能 0.3，也可能 42.7），为了让展示和阈值逻辑简单，
+这里除以本轮的<b>最高分</b>，把结果压缩到 0~1、最高分恒为 1.0。</p>
+
+<div class="card warn">
+<h4>⚠ 这个归一化有个副作用，后面会反复用到</h4>
+<p style="margin-bottom:0">因为「最高分永远是 1.0」，所以 <b>BM25 通道永远有结果</b> —— 哪怕问题完全在库外，
+它也会把最沾边的几条归一化成高分返回。<b>这就是为什么不能只靠 BM25 判断「库里到底有没有」</b>，
+也是引擎要专门做「空检索短路」和「弱块全剔就早退」的原因（见第 10 节）。</p>
+</div>
+
+<h3 id="bm25-patch">6.4 本项目的两个补丁（都踩过坑）</h3>
+
+<h4>补丁一：领域词典（前面 6.1 已讲）</h4>
+
+<h4>补丁二：中文停用词表 —— 这个更关键</h4>
+
+<div class="card warn">
+<h4>症状：库外问题居然能召回满 top_k 条垃圾</h4>
+<p>实测输入「<b>jev模型是干嘛的能干嘛呢</b>」—— 一个跟鹅养殖毫无关系的问题，
+BM25 却召回了满满 8 条。为什么？</p>
+<p><em>因为「是 / 能 / 干嘛 / 呢」这些虚词，在任何中文文本里都能匹配上。</em></p>
+<p>它们 IDF 很低（不稀有），但 tf 不为零，于是每条文档都能蹭到一点分。
+再加上前面说的「归一化到 1.0」，就变成了「有结果」。</p>
+<p style="margin-bottom:0"><b>连锁反应</b>：引擎的「空检索短路」判断「有 hits → 不用短路」→
+于是白跑满 3 轮 judge + rewrite（实测 11 个思考步骤、十几秒），最后才掉到联网兜底。<b>用户白等十几秒。</b></p>
+</div>
+
+<p><b>解法</b>：分词之后过滤掉虚词（<code>_STOPWORDS</code>），只保留有信息量的词。</p>
+
+<pre><code># retrievers.py
+_STOPWORDS = frozenset("""
+是 的 了 和 与 或 有 在 为 对 从 到 把 被 让 给 能 会 要 就 都 也 还 又 很 太 更 最
+什么 怎么 怎样 怎么样 如何 为何 为什么 哪些 哪个 哪里 多少 多大 多久 干嘛 ...
+请问 告诉 介绍 说明 情况 方面 问题 时候 现在 具体 一般 大概 主要 相关 关于
+""".split())</code></pre>
+
+<div class="card tip">
+<h4>过滤的边界：只删虚词，实体词一律保留</h4>
+<p style="margin-bottom:0">哪怕只是<b>单字</b>的实体词也必须留 —— 比如「<b>鹅</b>」。
+虚词删掉没有损失，实体词删掉就是要找的东西没了。
+代码里的判据是「至少含一个中日韩字符或字母」（<code>_CJK_OR_ALPHA</code>），
+所以纯数字/纯标点（「3」「？」）会被自动丢掉，避免「3」这种输入矮子拔将军。</p>
+</div>
+
+<h4>实测效果（这就是补丁的价值）</h4>
+
+<table>
+<tr><th style="width:250px">输入问题</th><th style="width:120px">过滤前召回</th><th style="width:120px">过滤后召回</th><th>结果</th></tr>
+<tr><td>jev模型是干嘛的能干嘛呢</td><td>8 条</td><td><b style="color:#0e9f6e">0 条</b></td><td>空检索短路生效，省掉 3 轮白跑</td></tr>
+<tr><td>猪是什么</td><td>8 条</td><td><b style="color:#0e9f6e">0 条</b></td><td>同上</td></tr>
+<tr><td>今天广州天气怎么样</td><td>8 条</td><td><b style="color:#0e9f6e">0 条</b></td><td>同上</td></tr>
+<tr><td>小鹅瘟怎么预防</td><td>1 条</td><td>1 条</td><td>正常问题不受影响 ✅</td></tr>
+<tr><td>鹅产蛋期饲料要注意什么</td><td>4 条</td><td>4 条</td><td>正常问题不受影响 ✅</td></tr>
+</table>
+
+<p><b>关键点：补丁必须「只治噪声、不伤正例」。</b>改完一定要跑一遍正常问题，确认召回数量没掉。</p>
+
+<h3>6.5 BM25 通道完整流程</h3>
+
+<div class="flow horiz">
+  <div class="node">查询问法</div><div class="arrow s">→</div>
+  <div class="node">jieba 分词<br><small>+ 领域词典</small></div><div class="arrow s">→</div>
+  <div class="node">过滤停用词<br><small>+ 丢纯数字标点</small></div><div class="arrow s">→</div>
+  <div class="node dark">拉全库 approved 块<br><small>_approved_chunks()</small></div>
+  <div class="arrow s">→</div>
+  <div class="node dark">建 BM25 索引<br><small>BM25Okapi</small></div>
+  <div class="arrow s">→</div>
+  <div class="node">打分排序取 top_k<br><small>分数归一化到 0~1</small></div>
+</div>
+
+<div class="card">
+<h4>为什么不给 BM25 索引加缓存</h4>
+<p style="margin-bottom:0">每次检索都重新拉全库、重建索引。看似浪费，但<b>领域知识库只有几百个块，建索引是毫秒级</b>。
+带缓存的代价是要处理「审核翻案后缓存过期」的一致性问题 —— 为了省几毫秒引入一个 bug 源，不划算。
+<b>量大以后再上带失效机制的缓存。</b></p>
+</div>
+
+<hr class="soft">
+
+<h2 id="rrf" class="anchor">7. 两路怎么合：RRF 倒数排名融合</h2>
+
+<p><span class="tag file">代码位置</span><code>retrievers.py</code> 的 <code>rrf_fuse()</code> 和 <code>hybrid_retrieve()</code>。</p>
+
+<p>现在手上有了两串结果：</p>
+<div class="calc">
+向量通道（按余弦分）：&nbsp; [块A 0.82] [块B 0.71] [块C 0.68] …<br>
+BM25 通道（按 BM25）：&nbsp; [块C 1.00] [块B 0.55] [块D 0.41] …
+</div>
+
+<p>问题：怎么把它们合并成一个排名？</p>
+
+<h3>7.1 为什么不能「加权求和」</h3>
+
+<div class="card warn">
+<h4>两路的分数量纲根本不可比</h4>
+<p>块 A 在向量通道得 0.82 分，块 C 在 BM25 通道得 1.00 分。
+<b>能说块 C 比块 A 好吗？不能。</b></p>
+<ul>
+  <li>0.82 是<b>余弦相似度</b> —— 有绝对意义（1.0 就是完全同向）。</li>
+  <li>1.00 是<b>归一化后的 BM25</b> —— 只代表「本轮 BM25 里它最高」，没有任何绝对含义。
+      库里全是垃圾时，最高分照样是 1.00。</li>
+</ul>
+<p style="margin-bottom:0">于是「向量分 × 0.5 + BM25 分 × 0.5」这种加权是<b>把一个有意义的分和一个没意义的分混在一起</b>，
+权重还得一遍遍调，换个问题分布就失效。</p>
+</div>
+
+<h3>7.2 RRF 的解法：只用排名，不用分数</h3>
+
+<div class="calc" style="font-size:14px;line-height:2.2">
+一个块的 RRF 得分&nbsp; =&nbsp; <b>Σ<sub>每一路</sub>&nbsp; 1 / (k + 它在那一路的排名)</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; k = 60（业界常用常数）
+</div>
+
+<p>排名是<b>相对量</b>：不管你这路用的是什么分数量纲，排第 1 就是第 1。
+把绝对分数彻底丢掉，量纲问题自然消失。</p>
+
+<h3>7.3 手算一遍（看懂这个就懂 RRF 了）</h3>
+
+<div class="calc">
+k = 60<br><br>
+向量通道排名：&nbsp; 1.块A&nbsp;&nbsp; 2.块B&nbsp;&nbsp; 3.块C<br>
+BM25 通道排名：&nbsp; 1.块C&nbsp;&nbsp; 2.块B&nbsp;&nbsp; 3.块D<br><br>
+──────────────────────────────────────────────<br>
+<b>块A</b>：向量第1 → 1/(60+1) = 0.01639&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; BM25 没出现 → 0<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 合计 = <b>0.01639</b><br><br>
+<b>块B</b>：向量第2 → 1/(60+2) = 0.01613&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; BM25 第2 → 1/(60+2) = 0.01613<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 合计 = <b>0.03226</b>&nbsp;&nbsp; ← 两路都排第 2，翻倍了<br><br>
+<b>块C</b>：向量第3 → 1/(60+3) = 0.01587&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; BM25 第1 → 1/(60+1) = 0.01639<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 合计 = <b>0.03226</b>&nbsp;&nbsp; ← 和块B并列第 1<br><br>
+<b>块D</b>：向量没出现 → 0&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; BM25 第3 → 1/(60+3) = 0.01587<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 合计 = <b>0.01587</b><br><br>
+──────────────────────────────────────────────<br>
+最终排名：&nbsp; 1.块B / 块C&nbsp;&nbsp; →&nbsp;&nbsp; 3.块A&nbsp;&nbsp; →&nbsp;&nbsp; 4.块D
+</div>
+
+<div class="card tip">
+<h4>RRF 的核心直觉：<b>共识优先</b></h4>
+<p>看块 A 和块 B 的对比：</p>
+<ul>
+  <li><b>块A</b> 在向量通道排第 <b>1</b>，但 BM25 完全没提它 → 总分 0.01639</li>
+  <li><b>块B</b> 两路都只排第 <b>2</b>，但两路都认可 → 总分 0.03226，<b>是块A的两倍</b></li>
+</ul>
+<p style="margin-bottom:0">RRF 在说：「<b>两路都觉得你不错」比「一路觉得你最好」更可信。</b>
+单看语义像、或者单看关键词像，都可能是假象；两路都像，那就是真的像。
+这正好对应向量和 BM25 的互补性 —— 一个懂语义，一个认专名。</p>
+</div>
+
+<h4>为什么 k = 60</h4>
+
+<p>k 是个<b>平滑常数</b>，作用是压低「排名差异」的极端影响：</p>
+<ul>
+  <li>k 很小时，第 1 名和第 2 名的分差巨大（1/1 vs 1/2），排名一旦抖一下结果就变。</li>
+  <li>k 很大时，各排名的分数趋于接近，排名差异被抹平，融合失去意义。</li>
+</ul>
+<p>60 是学术界大量实验下的经验值，能在「区分度」和「稳定性」之间取得平衡。项目里写死在 <code>RRF_K = 60</code>。</p>
+
+<h3>7.4 代码与两路的分工</h3>
+
+<pre><code>def rrf_fuse(channel_a, channel_b, top_k):
+    """只用排名不用原始分 —— 向量分和 BM25 分量纲不同，RRF 天然免疫。"""
+    fused = {}
+    for channel in (channel_a, channel_b):
+        for rank, it in enumerate(channel):
+            key = it["text"]                    # 用块内容对齐两路（同一块）
+            entry = fused.setdefault(key, {**it, "score": 0.0})
+            entry["score"] += 1.0 / (RRF_K + rank + 1)
+    ranked = sorted(fused.values(), key=lambda x: x["score"], reverse=True)
+    return ranked[:top_k]</code></pre>
+
+<table>
+<tr><th style="width:150px">通道</th><th style="width:200px">擅长</th><th>典型救命场景</th></tr>
+<tr><td>向量</td><td>同义、换说法、口语化提问</td><td>「鹅下蛋少咋办」命中「提高产蛋率的饲养管理」</td></tr>
+<tr><td>BM25</td><td>专名、编号、精确术语</td><td>「小鹅瘟」精确命中含该词的段落；向量分可能压线，关键词通道把它救回来</td></tr>
+</table>
+
+<div class="card">
+<h4>代码注释里的一句话很准</h4>
+<p style="margin-bottom:0">「向量分低于 min_score 的块不进向量通道，但<b>可能经 BM25 通道回来</b> ——
+这正是混合检索的价值：专有名词/编号类 query 向量分往往压线，关键词通道能救回来。」</p>
+</div>
+
+<hr class="soft">
+
+<h2 id="rerank" class="anchor">8. 精排：Rerank（海选 → 决赛）</h2>
+
+<p><span class="tag file">代码位置</span><code>retrievers.py::rerank_hits()</code> + <code>core/llm.py::rerank()</code>，
+模型是阿里的 <code>gte-rerank-v2</code>。</p>
+
+<h3>8.1 为什么召回完了还要再排一次</h3>
+
+<p>关键在于<b>召回和精排的约束不一样</b>：</p>
+
+<table>
+<tr><th style="width:120px"></th><th style="width:230px">召回（Retrieval）</th><th>重排（Rerank）</th></tr>
+<tr><td><b>要处理多少</b></td><td>全库所有块（几百上千）</td><td>只有几十条候选</td></tr>
+<tr><td><b>速度要求</b></td><td>必须毫秒级</td><td>可以慢一点（几百毫秒）</td></tr>
+<tr><td><b>能算多准</b></td><td>只能算个大概</td><td>可以算得很准</td></tr>
+<tr><td><b>用什么模型</b></td><td>Bi-Encoder（双塔）</td><td><b>Cross-Encoder（交叉）</b></td></tr>
+</table>
+
+<h3>8.2 为什么 Cross-Encoder 更准</h3>
+
+<div class="card">
+<h4>Bi-Encoder（召回用）</h4>
+<div class="calc">
+问题 → [模型] → 向量1&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↘<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>算余弦</b> → 分数<br>
+文档 → [模型] → 向量2&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↗
+</div>
+<p><b>问题</b>和<b>文档</b>各自独立编码，两个模型在算分时<b>从没见过对方</b>。
+好处是文档向量可以<b>预先算好存起来</b>（所以能在毫秒内扫全库）；
+坏处是它没法做精细比对 —— 只能说「大致上像」。</p>
+</div>
+
+<div class="card">
+<h4>Cross-Encoder（重排用）</h4>
+<div class="calc">
+[问题 + 文档] 拼成一条 → [模型] → 一个分数<br><br>
+例：&lt;query&gt;小鹅瘟怎么预防&lt;/query&gt; &lt;doc&gt;种鹅开产前接种小鹅瘟疫苗…&lt;/doc&gt; → 0.94
+</div>
+<p>问题和文档<b>一起送进模型</b>，模型能看到两边每一个词的交互关系，判断精细得多。</p>
+<p style="margin-bottom:0"><b>代价</b>：每算一对就要跑一次模型，没法预计算。
+对全库算一遍 = 几百次模型调用，不可行。<b>所以只能对召回来的几十条做。</b></p>
+</div>
+
+<div class="card tip">
+<h4>由此推出整条流水线的形状</h4>
+<div class="calc" style="font-size:14px">
+宽召回 20 条（快、糙）&nbsp; →&nbsp; Cross-Encoder 精排&nbsp; →&nbsp; Top-8（慢、准）
+</div>
+<p style="margin-bottom:0">这就是 <code>candidates: 20</code> 和 <code>top_k: 8</code> 两个参数的关系：
+20 是<b>给精排吃的料</b>，8 是<b>最终进提示词的量</b>。<b>召回太窄（比如只召 10 条），精排再准也无力回天</b> ——
+好东西没被召回来，就没机会进入决赛。</p>
+</div>
+
+<h3>8.3 代码里的三条规则</h3>
+
+<pre><code>retrieve:
+  rerank:
+    enable: true
+    model: gte-rerank-v2
+    candidates: 20   # 宽召回条数（送进重排的候选上限）</code></pre>
+
+<ol>
+  <li><b>开着 rerank 才宽召回。</b>代码里 <code>recall_k = candidates if rerank.enable else top_k</code> ——
+      不精排就没必要多捞，直接按 top_k 召回省钱。</li>
+  <li><b>精排失败必须能兜住。</b>调 API 会失败（网络、额度、模型下线），
+      所以 <code>rerank_hits</code> 里 catch 住异常后会 <code>print</code> 一条 warn 然后
+      <b>原样返回 RRF 的排序</b> —— 精排是「增强层」，不能挡住主流程。</li>
+  <li><b>精排专门不做模型降级。</b>注释写得很直白：「rerank 的调用方已有『失败退回 RRF 排序』的兜底，
+      再套一层降级反而会让失败原因变模糊」。</li>
+</ol>
+
+<div class="card warn">
+<h4>score 的语义会变</h4>
+<p style="margin-bottom:0">精排之后，每块的 <code>score</code> 从「余弦相似度 / RRF 分」<b>换成了重排模型的 relevance_score</b>
+（0~1，语义是「与问题的相关度」）。好在语义相近，所以后面判官用的 <code>min_hit_score</code> 过滤逻辑天然兼容，不用改。</p>
+</div>
+
+<h3>8.4 到此为止：检索侧的最终产出</h3>
+
+<div class="flow horiz">
+  <div class="node">问法</div><div class="arrow s">→</div>
+  <div class="node dark">向量召回</div><div class="arrow s">+</div>
+  <div class="node dark">BM25 召回</div><div class="arrow s">→</div>
+  <div class="node">RRF 融合<br><small>20 条候选</small></div>
+  <div class="arrow s">→</div>
+  <div class="node">Rerank 精排</div><div class="arrow s">→</div>
+  <div class="node warn">Top-8 块<br><small>交给判官</small></div>
+</div>
+
+<hr class="soft">
+
+<h2 id="judge" class="anchor">9. 质检：Judge（相似度 ≠ 能回答）</h2>
+
+<p><span class="tag file">代码位置</span><code>core/nodes.py::evaluate()</code> + <code>_parse_judge()</code>，
+提示词在 <code>config.yaml</code> 的 <code>prompts.judge</code>。</p>
+
+<h3>9.1 为什么检索完了还不能直接答</h3>
+
+<div class="card warn">
+<h4>一个具体的翻车例子</h4>
+<p>用户问：「<b>孵鹅蛋需要多少度？</b>」（正确答案：38.1℃）</p>
+<p>检索回来的资料：「养小鹅需要多少度？—— 育雏温度第一周保持在 28~30℃」</p>
+<p>向量相似度 <b>0.75</b> —— 挺高。因为「鹅」「多少度」「温度」全都对上了。
+<b>但这是答非所问</b>：一个是孵化温度，一个是育雏温度，差了 8 度。</p>
+<p style="margin-bottom:0">如果直接把这段资料塞给生成模型，它很可能就照着答 28~30℃ ——
+答案有出处、看起来很有道理、<b>但完全错了</b>。这是最危险的一类错误：<b>不是幻觉，是「引用了错误的资料」</b>。</p>
+</div>
+
+<p><b>所以要在「找到」和「回答」之间插一个质检员。</b>让大模型读一遍「用户原问题 + 找回的块」，
+判断这些资料到底<b>能不能回答这个问题</b>。</p>
+
+<h3>9.2 判官看四件事</h3>
+
+<p>判官被要求输出一个 JSON（见 <code>prompts.judge</code>）：</p>
+
+<pre><code>{
+  "relevant": 0.9,           // 资料与问题是否相关（0~1）
+  "coverage": 0.7,           // 问题的关键信息点是否被资料覆盖完全（0~1）
+  "hit_scores": [0.9, 0.5],  // 与资料条目一一对应的相关度
+  "vague": false,            // 问题是否模糊到无法确定意图
+  "clarify_question": ""     // vague=true 时，给用户的反问话术
+}</code></pre>
+
+<div class="kv">
+  <dt>relevant</dt><dd><b>相关性</b> —— 问的是孵化温度，资料讲的是育雏温度 → 这个就该打低分</dd>
+  <dt>coverage</dt><dd><b>覆盖面</b> —— 问题有 3 个关键点，资料只覆盖了 1 个 → 给中低分</dd>
+  <dt>hit_scores</dt><dd><b>逐条打分</b> —— 一条条给资料打分，后面的「弱块剔除」靠它</dd>
+  <dt>vague</dt><dd><b>问题本身就模糊</b> —— 比如单问「它怎么样」且上下文里找不到「它」指谁</dd>
+</div>
+
+<div class="card tip">
+<h4>两个指标为什么要分开</h4>
+<p>「相关」和「够用」是两件事。资料可能<b>很相关但不够全</b>（讲了 1 个要点，漏了 2 个），
+也可能<b>够全但跑题</b>（一整套养鹅手册，但没回答这个具体问题）。所以两个都看。</p>
+<p style="margin-bottom:0">代码里用<b>两个阈值</b>分别卡：<code>relevance_threshold = 0.7</code>、
+<code>coverage_threshold = 0.6</code>，<b>两个都过才放行</b>。</p>
+</div>
+
+<h3>9.3 不信判官自己算的分（一个重要的工程习惯）</h3>
+
+<pre><code># nodes.py::evaluate()
+passed = relevant &gt;= rel_th and (hits and coverage &gt;= cov_th)</code></pre>
+
+<p>判官会回一个分数，但<b>「过没过」这个判断由代码用配置阈值重新算</b>，不由判官说了算。</p>
+
+<div class="card">
+<h4>为什么</h4>
+<p style="margin-bottom:0">因为大模型的输出不稳定：同一份资料，今天它说「过」，明天可能自己算成「不过」。
+把<b>「打分」交给模型（它擅长模糊判断），把「判定」留给代码（阈值要可控可调）</b> ——
+这样调阈值时只改 config 就行，不用去改提示词、也不用担心模型的心情。</p>
+</div>
+
+<h3>9.4 弱块剔除：判官打的分还有第二个用途</h3>
+
+<p>判官不只给整体打分，还给<b>每一条资料单独打分</b>（<code>hit_scores</code>）。
+低于 <code>min_hit_score = 0.4</code> 的块直接剔除，不进生成。逻辑是「<b>弱资料宁可不用</b>」。</p>
+
+<pre><code>def _filter_weak_hits(state, cfg):
+    kept = [h for h, s in zip(hits, scores) if s &gt;= min_hit]
+    if not kept:
+        return []                          # 头部全挂 → 尾部一并丢弃
+    kept.extend(hits[len(scores):])        # 头部有留下的，尾部未打分的保守保留
+    return kept</code></pre>
+
+<div class="card warn">
+<h4>「头部全挂 → 返回空」这个设计很关键</h4>
+<p>判官只看前 <code>max_materials = 6</code> 条。那第 7 条以后怎么办？</p>
+<ul>
+  <li><b>如果头部有留下的</b> → 尾部未打分的块<b>保守保留</b>（打分器没覆盖到，不该替它判死刑）</li>
+  <li><b>如果头部全挂</b> → 尾部<b>一并丢弃</b>，返回空数组</li>
+</ul>
+<p style="margin-bottom:0">第二条的理由：如果相关度最高的前 6 条都不相关，排在后面、分数更低的尾部<b>不可能相关</b>。
+留着只会让生成模型误以为「有资料」而硬答 —— <b>库外问题被答成内容的根因就在这里</b>。
+返回空之后，引擎会走「诚实拒答」或「联网兜底」。</p>
+</div>
+
+<h3>9.5 解析失败怎么办：退回全 0 分</h3>
+
+<pre><code>def _parse_judge(raw):
+    fallback = {"relevant": 0.0, "coverage": 0.0, "hit_scores": [], "vague": False, ...}
+    try:
+        m = re.search(r"\{.*?\}", raw, re.DOTALL)   # 抠第一对 {...}
+        obj = json.loads(m.group(0) if m else raw)
+        ...
+    except Exception:
+        return fallback</code></pre>
+
+<p>模型不听话、返回的不是合法 JSON —— 这是常态。做法是：<b>用正则把第一对花括号抠出来再解析</b>，
+还是失败就退回全 0 分。</p>
+
+<p>退回 0 分意味着 <code>passed = False</code> → 走改写重试。<b>这是一个刻意的选择</b>：
+拿不到分数就当「不合格」，信号明确、链路不会断。<b>宁可多绕一轮，也不能在信息不足的情况下放行。</b></p>
+
+<h3>9.6 为什么不直接让判官告诉我「能答」？</h3>
+
+<p>可以，但那等于把阈值写进提示词、交给模型自己判 —— 就回到了 9.3 的问题。
+拆成「模型打分 + 代码卡阈值」之后，调参变成了改 yaml 里一个数字，可以拿评测集反复调（见 <code>eval-guide.html</code>）。</p>
+
+<hr class="soft">
+
+<h2 id="rewrite" class="anchor">10. 改写与重试环</h2>
+
+<p><span class="tag file">代码位置</span><code>core/nodes.py::rewrite()</code>、<code>core/engine.py</code> 的主循环。</p>
+
+<h3>10.1 判官说「不过」之后怎么办</h3>
+
+<p>想一下：检索引擎捞回来的资料不达标，有几种应对？</p>
+<ol>
+  <li>硬着头皮答（❌ 会产生 9.1 那种错误答案）</li>
+  <li>直接说「不知道」（❌ 太消极 —— 可能只是问法不好，换个说法就找到了）</li>
+  <li><b>换个问法，重新检索一遍</b>（✅ 这就是 rewrite）</li>
+</ol>
+
+<h3>10.2 改写怎么改</h3>
+
+<div class="calc">
+原始问题：&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 鹅下蛋少，有啥办法能多下点？<br>
+上一轮问法：&nbsp;&nbsp;&nbsp; 鹅下蛋少，有啥办法能多下点？<br>
+上一轮不及格原因：资料覆盖面不足（coverage=0.45&lt;0.6）<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ↓ 交给大模型<br>
+新问法：&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 种鹅产蛋期营养需求与提高产蛋率的饲养管理措施
+</div>
+
+<p>代码里把三样东西一起喂给模型（<code>rewrite()</code>）：</p>
+<pre><code>user = (
+    f"原始问题：{state['query']}\n"
+    f"上一轮问法：{prev_query}\n"
+    f"上一轮不及格原因：{last_fail}\n\n"
+    f"请据此改写一个切入角度不同的新问法："
+)</code></pre>
+
+<table>
+<tr><th style="width:180px">喂进去的东西</th><th>为什么必须有</th></tr>
+<tr><td>原始问题</td><td>保住真实意图，别改跑题</td></tr>
+<tr><td><b>上一轮问法</b></td><td>让它知道「刚才问过了」，<b>防止原地复述</b> —— 否则模型很可能换个标点就还给你</td></tr>
+<tr><td><b>失败原因（病历）</b></td><td>告诉它往哪个方向调。「相关性不足」和「覆盖面不足」是两个不同的病，开的方子不一样</td></tr>
+</table>
+
+<p>「病历」的构造（<code>_fail_reason</code>）：</p>
+<pre><code>if rel &lt; relevance_threshold:
+    return f"资料与问题相关性不足（relevant={rel:.2f}&lt;{rel_th}）"
+return f"资料覆盖面不足（coverage={cov:.2f}&lt;{cov_th}）"</code></pre>
+
+<p>还有两个参数细节：<code>temperature = 0.8</code>（比平时高，鼓励发散、别照抄上一轮）、
+<code>thinking = False</code>（关思考，快 —— 改写不是难题，不值得花十几秒想）。</p>
+
+<h3>10.3 重试环的形状</h3>
+
+<div class="flow">
+  <div class="node">① 检索 retrieve<br><small>宽召回 → RRF → 精排</small></div>
+  <div class="arrow">▼</div>
+  <div class="node">② 判官 evaluate</div>
+  <div class="arrow">▼</div>
+  <div class="node warn">③ 没过？<br><small>max_rewrites = 3 → 最多 3 次改写，共 4 轮判</small></div>
+  <div class="arrow">▼</div>
+  <div class="node">④ 记病历 → 改写 → 回到 ①<br><small>attempts += 1</small></div>
+</div>
+
+<h3>10.4 三段「提前出环」的短路（都踩过坑）</h3>
+
+<div class="card warn">
+<h4>短路一：空检索</h4>
+<pre style="margin-bottom:8px"><code>if not hits:
+    break     # 库里一条 approved 都没有</code></pre>
+<p style="margin-bottom:0">改写再多轮也<b>造不出数据</b>。直接出环去生成（走诚实拒答），省掉最多 3 轮判官 + 改写的 LLM 调用。</p>
+</div>
+
+<div class="card warn">
+<h4>短路二：弱块全被剔除（这个是后补的，很重要）</h4>
+<p>为什么不能只靠短路一？因为 <b>BM25 通道没有绝对下限</b>（第 6.3 节说的归一化副作用）：
+库外问题照样召回满 top_k 条垃圾，<code>hits</code> 不为空 → 短路一<b>永远不触发</b> → 白跑满 4 轮判官+改写。</p>
+<p style="margin-bottom:0"><b>实测代价</b>：11 个思考步骤、十几秒，用户白等。所以把判断提前到<b>每轮判官之后</b>：
+剔一轮弱块，如果一条都不剩，说明资料根本不在库里 —— <b>早退，把时间还给用户</b>。</p>
+</div>
+
+<div class="card warn">
+<h4>短路三：附件轮</h4>
+<p style="margin-bottom:0">用户带了附件（上传了文档），资料是他自己给的，<b>质检和改写整个跳过</b>，直接生成。
+原因：附件本身就是资料，再去质疑「知识库里有没有」没有意义。</p>
+</div>
+
+<h3>10.5 到上限仍不过：出环前必须再剔一次</h3>
+
+<pre><code>if state["attempts"] &gt;= max_rw:
+    state["hits"] = kept      # ← 这一行不能少
+    break</code></pre>
+
+<p>为什么关键：判定不通过时，<code>hits</code> 里还是<b>原始召回的全量结果</b>。
+如果直接出环，生成模型会看到满屏「资料」而硬答无关问题。<b>所以出环前必须用判官的打分剔一遍弱块。</b></p>
+
+<div class="card tip">
+<h4>整个重试环的设计哲学</h4>
+<p style="margin-bottom:0">每一处提前退出、每一处剔除，服务的都是同一件事：
+<b>「宁可说不知道，也不要拿着不相关的资料硬答。」</b>
+这个系统对「答错」的容忍度远低于对「答不出」的容忍度 —— 因为答错会误导用户，答不出只是体验问题。</p>
+</div>
+
+<hr class="soft">
+
+<h2 id="generate" class="anchor">11. 生成：把资料拼进提示词</h2>
+
+<p><span class="tag file">代码位置</span><code>core/nodes.py::generate_stream()</code> + <code>_build_context()</code>。</p>
+
+<h3>11.1 提示词是怎么拼的</h3>
+
+<div class="calc">
+<b>system</b>：你是鹅养殖问答助手。请只依据给定的资料回答用户的问题…（见 config.yaml prompts.generate）<br><br>
+<b>user</b>：<br>
+　用户问题：鹅下蛋少，有啥办法能多下点？<br>
+　<br>
+　【最近对话（仅供理解指代，回答仍以资料为准）】<br>
+　　问：…&nbsp; 答：…<br>
+　<br>
+　【用户上传附件：xxx.pdf】<br>
+　　…附件文本…<br>
+　<br>
+　可依据的资料：<br>
+　　[1] 来源：goose_knowledge.md<br>
+　　内容：种鹅产蛋期粗蛋白需提高到百分之十六到十八，并补充贝壳粉等钙源…<br>
+　　<br>
+　　[2] 来源：goose_knowledge.md<br>
+　　内容：…<br>
+　<br>
+　请给出回答：
+</div>
+
+<p>几个细节值得注意：</p>
+
+<table>
+<tr><th style="width:200px">细节</th><th>为什么这么设计</th></tr>
+<tr><td>资料带 <code>[1] [2]</code> 编号和来源</td><td>让模型能引用出处（前端展示「依据：xxx」），也方便人工核对</td></tr>
+<tr><td>历史对话单独标注用途</td><td>提示词里写明「<b>仅供理解指代，回答仍以资料为准</b>」—— 防止模型把上一轮的回答当成事实依据</td></tr>
+<tr><td>附件单独成块</td><td>附件是用户当轮提供的材料，也算可依据的资料，但和知识库来源要分清</td></tr>
+<tr><td>联网资料额外标注 <code>（网络）</code></td><td>提示词里要求模型<b>在回答开头声明</b>「知识库中没有相关资料，以下来自网络搜索，请谨慎辨别」</td></tr>
+</table>
+
+<h3>11.2 没有资料时的诚实拒答</h3>
+
+<pre><code>if not hits and not attachments:
+    yield "知识库中暂无可回答此问题的资料，请换个问题或补充相关文档。"
+    return      # 不调 LLM，直接返回</code></pre>
+
+<p>注意这是<b>不调用大模型</b>的 —— 直接吐一句固定文案。
+为什么不能交给模型去说？因为模型被训练成「要给出答案」，你让它说实话，它有一半概率还是硬编。
+<b>判定「没资料」是代码的事，不是模型的事。</b></p>
+
+<p>「附件轮豁免」：如果用户带了附件，即使知识库检索为空也照样生成 —— 附件本身就是资料。</p>
+
+<h3>11.3 真流式 vs 假流式</h3>
+
+<div class="card warn">
+<h4>「假流式」是什么</h4>
+<p>有一种偷懒做法：先让模型一次性生成完整答案（等 8 秒），再用定时器把这段文字<b>一个字一个字地显示出来</b>。</p>
+<p>用户看到的效果<b>一模一样</b>，但体验完全不同：前 8 秒屏幕上什么都没有。</p>
+<p style="margin-bottom:0"><b>本项目用的是真流式</b>：<code>stream_llm()</code> 设置 <code>stream=True</code> +
+<code>incremental_output=True</code>，模型每生成一小段就立刻 yield 出去，前端收到就渲染。
+<b>第一个字大约 1 秒内就出现。</b></p>
+</div>
+
+<h3>11.4 思考模式（thinking）的一个细节</h3>
+
+<p>本轮生成开着深度思考（<code>thinking=True</code>，要质量）。但思考内容走的是响应里的
+<code>reasoning_content</code> 字段，<b>和正文 <code>content</code> 是两个字段</b>。
+代码里只 yield <code>content</code>，所以<b>思考过程不会泄漏到用户面前</b>。</p>
+
+<h3>11.5 流式下的降级策略</h3>
+
+<div class="card tip">
+<h4>只在吐出第一个字之前换模型</h4>
+<p>模型不可用时要自动降级到备选模型。但流式场景有个特殊约束：
+<b>一旦已经开始吐字，再换模型就会把两个模型的回答拼在一起</b> —— 前后风格、甚至结论都不一致。</p>
+<p style="margin-bottom:0">所以策略是：<b>第一个 chunk 拿到之前可以随便换；拿到之后坚决不换，
+宁可报错也不能吐半截再重来。</b>（见 <code>stream_llm()</code> 的注释）</p>
+</div>
+
+<hr class="soft">
+
+<h2 id="selfcheck" class="anchor">12. 自评：Self-RAG 反思</h2>
+
+<p><span class="tag file">代码位置</span><code>nodes.py::selfcheck()</code>，配置在 <code>config.yaml</code> 的 <code>selfcheck</code> 段。</p>
+
+<h3>12.1 判官和自评的区别（最容易混淆的一对）</h3>
+
+<table>
+<tr><th style="width:120px"></th><th style="width:230px">判官 judge</th><th>自评 selfcheck</th></tr>
+<tr><td><b>什么时候跑</b></td><td>生成<b>之前</b></td><td>生成<b>之后</b></td></tr>
+<tr><td><b>体检对象</b></td><td><b>资料</b>能不能回答问题</td><td><b>答案</b>有没有被资料支持</td></tr>
+<tr><td><b>抓什么错</b></td><td>资料不相关 / 覆盖不全</td><td>资料够了但<b>答跑偏、漏点、编造数据</b></td></tr>
+<tr><td><b>不达标动作</b></td><td>改问法重新检索（重来）</td><td>加一句「部分回答」提示（不重跑）</td></tr>
+</table>
+
+<div class="card">
+<h4>判官抓不到的那类错</h4>
+<p>资料明明很全，生成模型却只答了一半、或者把两个数字记混了。
+<b>这类错误在「资料体检」阶段是查不出来的</b> —— 因为资料没问题，是「答卷」出了问题。
+所以需要生成后再体检一次答案。</p>
+<p style="margin-bottom:0">这就是 <b>Self-RAG</b>（自反思）的思想：让模型审自己的输出。</p>
+</div>
+
+<h3>12.2 自评看什么</h3>
+
+<pre><code>{
+  "supported": true,      // 关键事实/结论是否都能在资料里找到依据
+  "confidence": 0.85,     // 对这个回答可信度的判断（0~1）
+  "missing": [],          // 漏答了问题的哪些关键点
+  "note": ""              // 一句话说明不达标的原因
+}</code></pre>
+
+<p>提示词里明确了边界：「<b>有编造、有资料里没有的具体数据、或答非所问 → false。仅措辞差异不算问题。</b>」
+—— 这句话很重要，不写清楚模型会把「换了种说法」也判成不达标。</p>
+
+<h3>12.3 不达标为什么不重跑</h3>
+
+<div class="card warn">
+<h4>成本账</h4>
+<ul style="margin-bottom:0">
+  <li>此时<b>第一个字已经吐给用户了</b>，重跑意味着把说过的话吞回去重说，体验灾难。</li>
+  <li>重跑要多花一次完整生成（几秒 + 钱）。</li>
+</ul>
+</div>
+
+<p>所以采用<b>「提示而非纠正」</b>：发一条 <code>selfcheck</code> 事件给前端，显示「部分回答」提示，
+并把 <code>supported</code> / <code>confidence</code> / <code>missing</code> 一起带给前端和数据库，供看板统计。</p>
+
+<h3>12.4 两个「宁可错放」的设计</h3>
+
+<table>
+<tr><th style="width:200px">情况</th><th>处理</th><th>理由</th></tr>
+<tr><td>回答本身就是拒答文案</td><td>跳过自评</td><td>拒答回答里没有可核查的断言，评它没意义，纯浪费一次调用</td></tr>
+<tr><td>JSON 解析失败</td><td>退回 <code>supported = True</code></td><td><b>宁可漏判，不误伤好答案</b></td></tr>
+</table>
+
+<div class="card tip">
+<h4>两个失败回退方向相反，这是刻意的</h4>
+<ul style="margin-bottom:0">
+  <li><b>判官</b>把关的是「能不能进生成」→ 失败时<b>从严</b>（0 分，不放行）</li>
+  <li><b>自评</b>把关的是「要不要给用户打提示」→ 失败时<b>从宽</b>（True，不提示）</li>
+</ul>
+<p style="margin-bottom:0">判断标准是「哪个方向的误判代价更小」：放垃圾进生成会误导用户；给好答案贴「部分回答」标签会显得系统不可靠。</p>
+</div>
+
+<hr class="soft">
+
+<h2 id="bypass" class="anchor">13. 四条旁路（按条件才走）</h2>
+
+<p>主干之外还有四条支线，都不是每次都跑。</p>
+
+<h3>13.1 多模态转写 <span class="tag file">vision_transcribe</span></h3>
+
+<div class="flow horiz">
+  <div class="node">用户图片</div><div class="arrow s">→</div>
+  <div class="node purple">VL 模型转写<br><small>图片 → 自包含文字问题</small></div><div class="arrow s">→</div>
+  <div class="node dark">之后走纯文本管线<br><small>检索/质检/生成零改动</small></div>
+</div>
+
+<p><b>触发条件</b>：有图片才走。没图片直接跳过，不花调用。</p>
+
+<div class="card warn">
+<h4>提示词里的两个防坑指令</h4>
+<pre style="margin-bottom:8px"><code>注意：输出必须先具体描述图片里看到的内容，再接上用户想问的事；
+禁止只复述用户的话或只输出提问。</code></pre>
+<ul style="margin-bottom:0">
+  <li><b>为什么必须带上用户的话？</b>只发图会被转写成纯图片描述，丢掉「这是什么 / 怎么样」的提问意图，检索词就跑偏了。</li>
+  <li><b>为什么要求先描述图片？</b>图片描述是后续生成的<b>唯一依据</b> —— 缺了它等于没看图。</li>
+</ul>
+</div>
+
+<p>生成阶段还有个配套处理：因为用户原话「这是什么鹅」里没有任何图片信息，
+所以 vision 轮要把<b>转写后的问法</b>当作「用户问题」传给生成模型，并明确声明
+「<b>问题里的图片描述是模型对用户图片的真实所见，可作为判断依据</b>」——
+不声明的话，提示词里的「只依据资料」会把图信息压掉。</p>
+
+<h3>13.2 指代消解 <span class="tag file">contextualize</span></h3>
+
+<p><b>触发条件</b>：有历史对话才走（且配置开关打开）。没有历史不花调用。</p>
+
+<p>作用：把「它怎么样」补成「狮头鹅怎么样」，让检索有个明确目标。</p>
+
+<div class="card warn">
+<h4>踩过的坑：只盯「指代词」是不够的</h4>
+<p>原提示词只强调处理「它 / 这个」这类指代，结果评测第 20 题暴露了问题：</p>
+<div class="calc">
+上文在聊<b>机器孵化</b><br>
+问题：「<b>温度具体怎么设？</b>」<br><br>
+这句话里<b>一个指代词都没有</b>，但它<em>缺了对象</em> —— 设什么温度？<br>
+模型据此认为「它是自包含的」，原样返回 → 检索跑到了<b>育雏温度</b>（28~30℃）上，
+而用户问的是<b>孵化温度</b>（38.1℃）。
+</div>
+<p>修复：在提示词里明确要求处理<b>省略主语</b>，并给出判别标准和正例
+（「补全后脱离对话单独看，也要能明白问的是什么」）。</p>
+<p style="margin-bottom:0"><b>实测修复效果</b>：「温度具体怎么设？」→「<b>机器孵化的温度具体怎么设？</b>」✅</p>
+</div>
+
+<p><b>一个关键设计</b>：消解只改 <code>active_query</code>（当轮检索用的问法），
+<b>原始 <code>query</code> 永远不动</b> —— 因为判官要锚定原始问题来判「资料能不能回答用户真正问的东西」。</p>
+
+<h3>13.3 联网搜索兜底 <span class="tag file">search_web</span></h3>
+
+<p><b>触发条件</b>：知识库检索为空 <b>且</b> 本轮无附件 <b>且</b> 配置开启。</p>
+<p>用 Tavily 搜 web，把搜到的结果当作资料塞进 <code>hits</code>，并标记 <code>origin = "web"</code>，
+生成时提示模型「这是网络资料，要客观转述、留意时效性」，前端也会显示「来自网络，谨慎辨别」。</p>
+<p>有附件时不联网 —— 附件本身就是资料，不必多此一举。</p>
+
+<div class="card warn">
+<h4>这条旁路有一个重要的「口径副作用」</h4>
+<p style="margin-bottom:0">因为线上会联网兜底，所以<b>用户在线上几乎看不到拒答</b>（库外问题会被网络答案接管）。
+而评测集<b>刻意不接联网</b>，量的是「知识库本身」的边界划得准不准。
+这个差异会直接影响指标解读，详见 <code>docs/eval-guide.html</code> 的「口径差异」一节。</p>
+</div>
+
+<h3>13.4 反问用户 <span class="tag file">clarify</span></h3>
+
+<p><b>触发条件</b>：判官判断 <code>vague = true</code>（问题模糊到无法确定意图）。</p>
+
+<div class="card warn">
+<h4>模糊判定被刻意写得非常窄</h4>
+<p>提示词原文：「<b>仅当问题意图完全无法确定时</b>（如单问『它怎么样』且对话中无法锚定『它』指什么、
+或问题空泛到任何资料都答非所问）才为 true。问题部分模糊但资料能覆盖核心诉求时，vague 给 false
+并正常打分，<b>不要用反问逃避部分覆盖的回答</b>。」</p>
+<p style="margin-bottom:0">为什么要写得这么死？因为模型很爱走「反问」这条捷径 ——
+一旦放宽，任何稍微含糊的问题它都会选择反问，用户会觉得这个系统在踢皮球。</p>
+</div>
+
+<p>另外还有一道<b>防死循环</b>：只反问一次。上一轮刚问过的话，本轮即使还是模糊也不再反问，
+带着现有资料走「部分覆盖」生成（<code>last_clarified</code> 标志）。</p>
+
+<hr class="soft">
+
+<h2 id="trace" class="anchor">14. ★ 一个真问题走完全程</h2>
+
+<p>把前面所有东西串起来。用评测集第 7 题（口语化题型）走一遍。</p>
+
+<div class="card">
+<h3 style="margin-top:0">用户输入</h3>
+<div class="calc" style="font-size:15px">鹅下蛋少，有啥办法能多下点？</div>
+</div>
+
+<h4>步骤 1 · 前置（无图、无历史 → 两条旁路都跳过）</h4>
+<p>没有图片，<code>vision_transcribe</code> 直接返回空。<br>
+没有历史对话（单轮），<code>contextualize</code> 也跳过。<br>
+<code>active_query</code> = 原始问法。</p>
+
+<h4>步骤 2 · 混合检索（<code>retrieve()</code> 内部）</h4>
+
+<div class="calc">
+<b>② 查询向量化</b><br>
+「鹅下蛋少，有啥办法能多下点？」 → [0.13, −0.44, …]<br><br>
+<b>③ 向量召回</b>（ChromaDB，cosine，min_score 0.45 门禁）<br>
+&nbsp; 命中：产蛋期营养段 0.68 / 饲养管理段 0.61 / 品种介绍段 0.52 / …<br><br>
+<b>④ jieba 分词</b>（带领域词典）<br>
+&nbsp; 鹅下蛋少，有啥办法能多下点？ → [鹅, 下蛋, 少, 啥, 办法, 多下]&nbsp;&nbsp; ← 「啥」会被停用词表清掉<br><br>
+<b>⑤ BM25 召回</b><br>
+&nbsp; 命中：产蛋段（含「产蛋」）1.00 / 饲料段 0.62 / …<br><br>
+<b>⑥ RRF 融合</b><br>
+&nbsp; 产蛋期营养段在两路都靠前 → 融合分最高（<em>共识优先</em>）
+</div>
+
+<h4>步骤 3 · 精排</h4>
+
+<div class="calc">
+<b>⑦ Rerank（gte-rerank-v2）</b>对 20 条候选逐条算 (问题, 文档) 相关度<br>
+「种鹅产蛋期粗蛋白需提高到百分之十六到十八，并补充贝壳粉等钙源」 → relevance <b>0.91</b><br>
+「鹅的品种分为…」 → relevance <b>0.23</b>&nbsp;&nbsp;&nbsp;← 被压下去<br><br>
+取 <b>Top-8</b> 交给判官
+</div>
+
+<h4>步骤 4 · 判官质检</h4>
+
+<div class="calc">
+输入：<b>用户原话</b>（不是改写后的问法！）+ Top-8 资料<br><br>
+判官输出：<br>
+{ "relevant": 0.92, "coverage": 0.78, "hit_scores": [0.91, 0.55, 0.31, …], "vague": false }<br><br>
+代码判定：<br>
+&nbsp; relevant 0.92 ≥ 0.7&nbsp; ✅<br>
+&nbsp; coverage 0.78 ≥ 0.6&nbsp; ✅&nbsp;&nbsp;&nbsp;→ <b>passed = True</b><br><br>
+弱块剔除（min_hit_score = 0.4）：<br>
+&nbsp; 0.91 ✅ 留&nbsp;&nbsp;&nbsp; 0.55 ✅ 留&nbsp;&nbsp;&nbsp; 0.31 ❌ 剔&nbsp;&nbsp;&nbsp; …<br>
+&nbsp; 最终 <b>5 块</b>进生成（另 3 块被判为弱资料丢弃）
+</div>
+
+<h4>步骤 5 · 生成</h4>
+
+<div class="calc">
+把「用户问题 + 5 块资料（带 [1][2] 编号和来源）」拼成提示词 → <code>stream_llm</code><br>
+开启深度思考（thinking=True），逐段 yield 给前端 → 打字机效果<br><br>
+输出（节选）：<br>
+「种鹅产蛋期要把粗蛋白提高到 16%~18%，另外要注意补充贝壳粉这类钙源……」<br><br>
+→ <b>done 事件</b>：answer + sources（5 条来源，含原文片段）+ elapsed_ms
+</div>
+
+<h4>步骤 6 · 自评</h4>
+
+<div class="calc">
+核查「答案里的关键事实是否都能在资料里找到依据」<br>
+→ { "supported": true, "confidence": 0.88, "missing": [], "note": "" }<br><br>
+supported = true → <b>不发提示</b>，用户看到一个干净的答案。
+</div>
+
+<div class="card tip">
+<h4>整个过程的账</h4>
+<div class="kv">
+  <dt>LLM 调用</dt><dd>判官 1 次 + 生成 1 次 + 自评 1 次 = <b>3 次</b>（改写 0 次，因为一次就过了）</dd>
+  <dt>未调用的</dt><dd>vision（无图）、contextualize（无历史）、rewrite（判官通过了）、web_search（有资料）</dd>
+  <dt>检索内部</dt><dd>1 次 embedding 调用（查询向量化）+ 1 次 rerank 调用（宽召回 20 条 → Top-8）</dd>
+  <dt>最终给用户的</dt><dd>答案 + 来源 + 耗时</dd>
+</div>
+<p style="margin-bottom:0">注意「没被调用的那几个」也是设计的一部分 ——
+<b>每个旁路都有明确的触发条件，不该跑就不跑，这是省成本和省时间的关键。</b></p>
+</div>
+
+<hr class="soft">
+
+<h2 id="params" class="anchor">15. 参数速查表</h2>
+
+<p>全在 <code>backend/app/domains/goose/config.yaml</code>（<code>student</code> 域同结构）。
+<b>改参数不用动代码</b>，这就是「core 只读配置」的价值。</p>
+
+<h3>入库侧</h3>
+<table>
+<tr><th style="width:170px">参数</th><th style="width:90px">当前值</th><th>作用</th></tr>
+<tr><td><code>collection</code></td><td>goose_kb</td><td>ChromaDB 集合名，每领域一个</td></tr>
+<tr><td><code>chunk.max_chars</code></td><td>600</td><td>每块字数上限</td></tr>
+<tr><td><code>chunk.overlap</code></td><td>80</td><td>相邻块重叠字数</td></tr>
+<tr><td><code>EMBED_MODEL</code>（代码常量）</td><td>text-embedding-v3</td><td>向量化模型</td></tr>
+<tr><td><code>_EMBED_BATCH</code>（代码常量）</td><td>10</td><td>向量化单次批量上限</td></tr>
+</table>
+
+<h3>检索侧</h3>
+<table>
+<tr><th style="width:170px">参数</th><th style="width:90px">当前值</th><th>作用</th></tr>
+<tr><td><code>retrieve.top_k</code></td><td>8</td><td>最终给判官的块数</td></tr>
+<tr><td><code>retrieve.status</code></td><td>approved</td><td>只检索审核通过的块</td></tr>
+<tr><td><code>retrieve.min_score</code></td><td>0.45</td><td><b>向量通道</b>绝对相似度下限</td></tr>
+<tr><td><code>retrieve.mode</code></td><td>hybrid</td><td>vector=纯向量 / hybrid=向量+BM25+RRF</td></tr>
+<tr><td><code>retrieve.rerank.enable</code></td><td>true</td><td>是否启用精排（关了就不宽召回）</td></tr>
+<tr><td><code>retrieve.rerank.candidates</code></td><td>20</td><td>宽召回条数（送进精排）</td></tr>
+<tr><td><code>retrieve.keywords</code></td><td>20 个词</td><td>jieba 领域词典</td></tr>
+<tr><td><code>RRF_K</code>（代码常量）</td><td>60</td><td>RRF 平滑常数</td></tr>
+</table>
+
+<h3>质检 / 生成侧</h3>
+<table>
+<tr><th style="width:170px">参数</th><th style="width:90px">当前值</th><th>作用</th></tr>
+<tr><td><code>judge.relevance_threshold</code></td><td>0.7</td><td>相关性及格线</td></tr>
+<tr><td><code>judge.coverage_threshold</code></td><td>0.6</td><td>覆盖面及格线</td></tr>
+<tr><td><code>judge.max_rewrites</code></td><td>3</td><td>最多改写几轮（共 4 轮判）</td></tr>
+<tr><td><code>judge.max_materials</code></td><td>6</td><td>判官一次最多读几条资料</td></tr>
+<tr><td><code>judge.min_hit_score</code></td><td>0.4</td><td>逐条相关度低于它 → 剔除</td></tr>
+<tr><td><code>judge.clarify</code></td><td>true</td><td>模糊问题是否反问用户</td></tr>
+<tr><td><code>selfcheck.enable</code></td><td>true</td><td>生成后是否自评</td></tr>
+<tr><td><code>selfcheck.min_confidence</code></td><td>0.65</td><td>低置信度门槛（仅供看板统计，不触发提示）</td></tr>
+<tr><td><code>web_search.max_results</code></td><td>5</td><td>联网兜底抓几条</td></tr>
+</table>
+
+<h3>模型节点（可在「模型设置」页热切换）</h3>
+<table>
+<tr><th style="width:120px">节点</th><th style="width:180px">当前模型</th><th>说明</th></tr>
+<tr><td><code>judge</code></td><td>qwen-turbo</td><td>质检 + 借用给 rewrite / contextualize（要快）</td></tr>
+<tr><td><code>generate</code></td><td>qwen-plus</td><td>主生成（要质量）</td></tr>
+<tr><td><code>selfcheck</code></td><td>qwen-turbo</td><td>答案核查</td></tr>
+<tr><td><code>vision</code></td><td>qwen3.8-omni-flash</td><td>必须是多模态模型</td></tr>
+<tr><td><code>rerank</code></td><td>gte-rerank-v2</td><td>重排专用模型</td></tr>
+</table>
+
+<div class="card warn">
+<h4>一个真实的坑：模型只能用原生端点支持的</h4>
+<p style="margin-bottom:0">百炼控制台里能看到的模型，有一批在<b>原生端点</b>上不可用（会报 <code>url error</code>），
+比如 <code>qwen3.8-flash</code>、<code>kimi-k3</code>。而 <code>qwen3.8-omni-flash</code> 只能当视觉模型用，
+拿去当文本模型调会 <code>400 InvalidParameter</code>。
+所以后台的模型清单是<b>实测筛出来的</b>，不是照抄控制台。</p>
+</div>
+
+<hr class="soft">
+
+<h2 id="tune" class="anchor">16. 调优手册（症状 → 病因 → 旋钮）</h2>
+
+<table>
+<tr><th style="width:210px">症状</th><th style="width:270px">可能的病因</th><th>先动哪个旋钮</th></tr>
+<tr>
+  <td>该答的问题答不上来</td>
+  <td>资料根本没入库 / 没审核通过 / 块切得太大导致语义被平均</td>
+  <td>先查 <code>list_documents(status="approved")</code> 确认资料在不在；再考虑调小 <code>chunk.max_chars</code></td>
+</tr>
+<tr>
+  <td>答非所问 / 引用了错资料</td>
+  <td>检索召回了语义相近但主题不对的块；判官阈值太松</td>
+  <td>调高 <code>judge.relevance_threshold</code>；调高 <code>min_score</code></td>
+</tr>
+<tr>
+  <td>库外问题被硬答成内容</td>
+  <td>弱块没被剔干净；min_score 太低</td>
+  <td>确认 <code>min_hit_score</code> 生效；调高 <code>min_score</code></td>
+</tr>
+<tr>
+  <td>专名/编号类问题答不准</td>
+  <td>BM25 通道失效（领域词没进词典 / 停用词表把实体词也删了）</td>
+  <td>补 <code>retrieve.keywords</code>，检查 <code>_STOPWORDS</code> 有没有误伤</td>
+</tr>
+<tr>
+  <td>好答案排在后面没被选中</td>
+  <td>召回太窄，精排没机会看到它</td>
+  <td>调大 <code>rerank.candidates</code>（20 → 30）</td>
+</tr>
+<tr>
+  <td>回答变慢（十几秒）</td>
+  <td>库外问题触发了满轮 judge+rewrite（BM25 噪声导致空检索短路失效）</td>
+  <td>检查 <code>_STOPWORDS</code> 覆盖；看评测的 <code>loop_dist</code> 是否集中在 3</td>
+</tr>
+<tr>
+  <td>回答太慢（普遍）</td>
+  <td>生成模型档位太高 / 思考模式</td>
+  <td>在模型设置页把 <code>generate</code> 换快档，或评估关掉 thinking</td>
+</tr>
+<tr>
+  <td>答案经常被标「部分回答」</td>
+  <td>真的漏答，或者自评太苛刻</td>
+  <td>调生成提示词；或调宽自评提示词的判据</td>
+</tr>
+<tr>
+  <td>一整套都查不出问题</td>
+  <td>—</td>
+  <td><b>跑评测集</b>。逐个指标看，靠 <code>by_type</code> 定位是哪类题在掉分</td>
+</tr>
+</table>
+
+<div class="card tip">
+<h4>调参的第一原则：一次只动一个，并且量它</h4>
+<p style="margin-bottom:0">改两个参数、分数变了，你不知道是谁的功劳。
+本项目专门做了评测集（<code>docs/eval-guide.html</code>）就是为了解决这件事 ——
+<b>让「改一行代码 / 换一个模型」的收益可量化</b>，而不是凭感觉说「好像好点了」。</p>
+</div>
+
+<hr class="soft">
+
+<h2 id="verify" class="anchor">17. 怎么自己验证</h2>
+
+<h3>17.1 只看入库：某个文件切成了几块、长什么样</h3>
+<pre><code>from app.ingest import chunker
+text = open("app/domains/goose/knowledge/goose_knowledge.md", encoding="utf-8").read()
+for i, c in enumerate(chunker.chunk_text(text, max_chars=600, overlap=80)):
+    print(i, "|", c["title"], "|", len(c["text"]), "字")
+    print("   ", c["text"][:60].replace("\n", " "), "...")</code></pre>
+
+<h3>17.2 只看检索：一个问法到底召回了什么</h3>
+<pre><code>from app.core import retrievers
+
+q = "小鹅瘟怎么预防"
+print("── 纯向量通道 ──")
+for h in retrievers.retrieve(q, domain="goose", top_k=5):
+    print(f'  {h["score"]:.3f}  {h["title"]}')
+print("── BM25 通道 ──")
+for h in retrievers.bm25_retrieve(q, domain="goose", top_k=5):
+    print(f'  {h["score"]:.3f}  {h["title"]}')
+print("── 混合（RRF 融合）──")
+for h in retrievers.hybrid_retrieve(q, domain="goose", top_k=5):
+    print(f'  {h["score"]:.4f}  {h["title"]}')</code></pre>
+
+<p><b>这一步最值得做</b>：它直接告诉你「向量召回了什么、BM25 召回了什么、
+融合后排第一的是谁」—— 大多数检索问题在这一步就能定位。</p>
+
+<h3>17.3 看整条链：不开服务也能跑</h3>
+<pre><code>import asyncio
+from app.core.engine import ask_stream
+
+async def main():
+    async for ev in ask_stream("goose", "鹅下蛋少，有啥办法能多下点？", "probe-1"):
+        t = ev.get("type")
+        if t == "retrieve":
+            print("检索到", len(ev["hits"]), "块")
+        elif t == "judge":
+            print(f'判官 relevant={ev["relevant"]} coverage={ev["coverage"]} passed={ev["passed"]}')
+        elif t == "rewrite":
+            print(f'第 {ev["attempt"]} 次改写 → {ev["query"]}')
+        elif t == "token":
+            print(ev["delta"], end="")
+        elif t == "done":
+            print(f'\n\n耗时 {ev["elapsed_ms"]}ms，来源 {len(ev["sources"])} 条')
+
+asyncio.run(main())</code></pre>
+
+<p>引擎是 async generator，可以直接消费 —— <b>不需要起 uvicorn，也不需要前端</b>。
+排查「某个步骤到底有没有被执行」时这是最快的路径。</p>
+
+<h3>17.4 看指标：跑评测集</h3>
+<pre><code># 后台点「跑一次评测」，或直接看 eval-guide.html 里的命令行方式
+# 结果会写进 evaluation_runs / evaluation_details 两张表</code></pre>
+
+<hr class="soft">
+
+<h2 id="faq" class="anchor">18. 常见误解 Q&amp;A</h2>
+
+<div class="card q">
+<h4>Q1：有了向量检索，为什么还要 BM25？不是更先进吗？</h4>
+<p style="margin-bottom:0">不是「先进取代落后」，而是<b>各有盲区</b>。向量对<b>专名和编号</b>不敏感
+（「小鹅瘟」和「大肠杆菌病」在向量空间里是邻居），BM25 恰好擅长精确匹配；反过来 BM25 完全不懂同义改写，
+向量擅长。所以业界主流做法就是<b>混合检索</b>，本项目也是。</p>
+</div>
+
+<div class="card q">
+<h4>Q2：BM25 的 25 是版本号吗？</h4>
+<p style="margin-bottom:0">不是。<b>BM = Best Matching</b>，来自 1994 年一篇论文里的迭代编号
+（BM1 ~ BM25，第 25 个版本胜出所以叫 BM25）。它也常被写作 <b>Okapi BM25</b>（Okapi 是当年那个检索系统的名字）。
+<b>跟「版本 2.5」没有任何关系。</b></p>
+</div>
+
+<div class="card q">
+<h4>Q3：为什么不直接把整个知识库塞进提示词，让模型自己找？</h4>
+<p style="margin-bottom:0">三个原因：① 上下文窗口有限，塞不下；② <b>成本</b> —— 每次提问都把全库当输入，token 费爆炸；
+③ <b>效果反而更差</b> —— 无关内容太多会稀释重点（业界叫「lost in the middle」，模型对长上下文中部的信息最不敏感）。
+检索的本质就是<b>替模型做一次预筛选</b>。</p>
+</div>
+
+<div class="card q">
+<h4>Q4：判官是不是有点多余？让模型自己判断资料够不够不就行了？</h4>
+<p style="margin-bottom:0">直接把资料给生成模型，它<b>几乎不会说「资料不够」</b> ——
+它被训练成要「完成回答」。判官的价值是：<b>把「判断」和「作答」拆成两个独立的角色</b>，
+判断的那个没有「必须给出答案」的压力，才敢说「这些资料答不了」。</p>
+</div>
+
+<div class="card q">
+<h4>Q5：为什么判官要读「用户原话」，而不是改写后的问法？</h4>
+<p style="margin-bottom:0">因为改写后的问法是为<b>检索</b>服务的（可能偏离原意，比如把「能赚钱不」改成
+「肉鹅养殖经济效益分析」）。而判官要回答的是「<b>这些资料能不能回答用户真正想问的东西</b>」，
+所以必须锚定原始问题。代码里 <code>state["query"]</code> 自始至终不变，就是这个原因。</p>
+</div>
+
+<div class="card q">
+<h4>Q6：min_score 和 min_hit_score 有什么区别？</h4>
+<p>A：<code>min_score = 0.45</code> 是<b>检索阶段</b>的向量相似度下限 —— 在召回时就丢掉，
+针对的是「向量分」这个连续量。</p>
+<p style="margin-bottom:0">B：<code>min_hit_score = 0.4</code> 是<b>判官阶段</b>的逐块相关度下限 ——
+判官读完资料后给每条打分，低于它的被剔除。它针对的是「判官打的分」，粒度和语义都不同。
+<b>两道闸门，前后各一道。</b></p>
+</div>
+
+<div class="card q">
+<h4>Q7：为什么精排失败了还能继续跑？</h4>
+<p style="margin-bottom:0">因为精排是<b>增强层</b>，不是必需环节。RRF 融合的结果本身就是一个可用的排序，
+精排只是把它变得更好。所以精排挂掉时直接退回 RRF 排序，用户几乎感知不到 ——
+<b>「让增强功能失败时不至于拖垮主流程」是一个通用设计原则。</b></p>
+</div>
+
+<div class="card q">
+<h4>Q8：为什么「库外问题」在线上很少看到拒答？</h4>
+<p style="margin-bottom:0">因为有<b>联网搜索兜底</b>（13.3 节）：库内没命中时，会去网上搜再答。
+所以「拒答」主要出现在<b>评测环境</b>（刻意不接联网）。
+两套口径的差异一定要分清，否则会把评测指标读错 —— 详见 <code>docs/eval-guide.html</code>。</p>
+</div>
+
+<div class="card q">
+<h4>Q9：改提示词算不算「改代码」？要不要重新部署？</h4>
+<p style="margin-bottom:0">提示词全在 <code>config.yaml</code> 里，属于<b>配置</b>。
+改完重启服务即可生效（如果开了 <code>--reload</code> 会自动生效）。<b>核心代码一行都不用动</b> ——
+这就是把「领域知识」抽到配置层的目的：换一个领域（鹅 → 学生事务）只加一个 <code>domains/</code> 目录。</p>
+</div>
+
+<div class="card q">
+<h4>Q10：怎么知道我的改动是变好还是变坏？</h4>
+<p style="margin-bottom:0">跑<b>评测集</b>。20 道固定题目、6 个指标，改前改后各跑一次对比。
+只看单次提问「感觉好像好点了」是不可靠的 —— 大模型本身有随机性，同一道题跑两次答案都可能不一样。
+<b>这正是评测集存在的意义。</b></p>
+</div>
+
+<hr class="soft">
+
+<div class="foot">
+<p><b>RAG 完全教学手册</b> · 归属：M2 + M3 + M7</p>
+<p>配套文档：<br>
+· <code>docs/m2-pipeline-guide.html</code> —— 文档管线（解析/切块/入库）<br>
+· <code>docs/m3-engine-guide.html</code> —— 问答引擎（节点/事件流）<br>
+· <code>docs/eval-guide.html</code> —— 评测集与指标（怎么量、怎么读、怎么维护）</p>
+<p>对应源码：<code>backend/app/ingest/</code>（parser / chunker / pipeline）、
+<code>backend/app/core/</code>（retrievers / nodes / engine / llm）、
+<code>backend/app/domains/*/config.yaml</code></p>
+</div>
+
+
+
+</div>
+</body>
+</html>
