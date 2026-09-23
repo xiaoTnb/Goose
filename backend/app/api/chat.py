@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user
 from app.core import signed
+from app.core.chat_assets import purge_session_assets, uploads_path as _upload_path
 from app.core.engine import ask_stream
 from app.ingest import parser
 from app.models.chat_asset import ChatAsset
@@ -153,14 +154,16 @@ def _last_was_clarify(db: Session, session_id: str, before_id: int) -> bool:
     return bool(row and row.msg_type == "clarify")
 
 
-def _step(steps: list, label: str, detail: str) -> None:
-    """把引擎事件折叠成思考步骤（落库 + 前端回看用的 [{label, detail}]）。"""
+def _step(steps: list, label: str, detail: str, replace_last: bool = False) -> None:
+    """把引擎事件折叠成思考步骤（落库回看 + 实时面板共用这同一份）。
+
+    replace_last=True 表示"同一个节点的新进展"，改写上一条而不是追加
+    （如联网搜索：先"正在联网搜索"，出结果后把同一条改成"找到 N 条"）。
+    """
+    if replace_last and steps and steps[-1]["label"] == label:
+        steps[-1]["detail"] = detail
+        return
     steps.append({"label": label, "detail": detail})
-
-
-def _upload_path(url: str) -> str:
-    """去掉签名 query（?t=...），还原成内部路径。前端回传的 URL 可能带签。"""
-    return str(url).split("?", 1)[0]
 
 
 def _persist_assets(db: Session, message_id: int, images: list[str] | None,
@@ -277,15 +280,21 @@ async def _bridge(domain: str, message: str, session_id: str, db: Session,
     attachments = atts
 
     steps: list[dict] = []
+    last_steps_sig: tuple | None = None      # 思考步骤下发去重（见循环尾部）
     async for ev in ask_stream(domain, message, session_id,
                                history=history, images=images, attachments=attachments,
                                last_clarified=last_clarified):
         # 用户已关页面/断开：停止消费事件，引擎后续节点（改写/生成）不再发起，省 token
         if request is not None and await request.is_disconnected():
             break
-        # ---- 事件 → 思考步骤（落库回看用） ----
+        # ---- 事件 → 思考步骤（实时面板与落库回看共用这一份，不让前端再自己推断） ----
         t = ev["type"]
-        if t == "retrieve":
+        if t == "stage":
+            # 引擎真实进入某个节点时的进度事件（看图 / 理解 / 生成 / 自评）。
+            # 这些节点以前不发任何事件，前端那几秒只能挂着上一句文案，
+            # 面板显示的顺序就与引擎真正的执行顺序对不上了。
+            _step(steps, ev.get("label") or "处理", ev.get("detail") or "")
+        elif t == "retrieve":
             q = (ev.get("queries") or [""])[0]
             oq = ev.get("original_query") or ""
             detail = f"『{q}』命中 {len(ev.get('hits') or [])} 条"
@@ -293,7 +302,7 @@ async def _bridge(domain: str, message: str, session_id: str, db: Session,
                 detail += f"（问法优化：{oq} → {q}）"
             if ev.get("attachments_used"):
                 detail += "；带附件，跳过质检直接回答"
-            _step(steps, "检索", ("看图提问 " if ev.get("vision") else "") + detail)
+            _step(steps, "检索", detail)
         elif t == "judge":
             scores = ev.get("hit_scores") or []
             detail = (f"相关度 {ev.get('relevant')} · 覆盖度 {ev.get('coverage')} · "
@@ -302,15 +311,34 @@ async def _bridge(domain: str, message: str, session_id: str, db: Session,
                 detail += f" · 逐条相关度 {scores}"
             if ev.get("dropped"):
                 detail += f" · 剔除 {ev['dropped']} 条弱块"
+            if not ev.get("passed") and not ev.get("will_rewrite"):
+                detail += "；不再改写，直接给结论"
             _step(steps, "判定", detail)
         elif t == "rewrite":
             _step(steps, "改述", ev.get("query") or "")
+        elif t == "web_search":
+            status = ev.get("status")
+            if status == "searching":
+                secs = int(ev.get("timeout_ms") or 0) // 1000
+                _step(steps, "联网", f"知识库未命中，正在联网搜索（最多等 {secs} 秒）")
+            elif status == "done":
+                _step(steps, "联网",
+                      f"联网搜索找到 {len(ev.get('hits') or [])} 条网络资料",
+                      replace_last=True)
+            elif status == "timeout":
+                _step(steps, "联网", "联网搜索超时，本次未取得网络资料", replace_last=True)
+            else:
+                _step(steps, "联网", "联网搜索未获取到结果", replace_last=True)
         elif t == "clarify":
             _step(steps, "判定", "问题偏模糊，已向你反问")
         elif t == "selfcheck":
-            miss = "、".join(ev.get("missing") or []) or "无明显遗漏"
-            _step(steps, "自评", f"答案未经资料充分支持（置信度 {ev.get('confidence')}），"
-                               f"遗漏点：{miss}")
+            if ev.get("supported") is False:
+                miss = "、".join(ev.get("missing") or []) or "无明显遗漏"
+                _step(steps, "自评", f"答案未经资料充分支持（置信度 {ev.get('confidence')}），"
+                                   f"遗漏点：{miss}", replace_last=True)
+            else:
+                # 达标也要收尾，否则这一步会永远停在 stage 的"正在核查…"进行时
+                _step(steps, "自评", "答案与资料一致，未发现明显遗漏", replace_last=True)
 
         # ---- 落库 + 转发 ----
         if t == "done":
@@ -326,6 +354,13 @@ async def _bridge(domain: str, message: str, session_id: str, db: Session,
                           msg_type="clarify", thinking=steps, domain=domain, user_id=user_id)
             ev["user_msg_id"] = user_msg.id
             ev["session_id"] = session_id
+
+        # 思考步骤快照随事件下发（仅在变化时携带——token 事件量大，没必要每帧都带）。
+        # 前端据此渲染面板：实时看到的步骤 = 落库回看的步骤，两边永远同一份。
+        sig = (len(steps), steps[-1]["detail"] if steps else "")
+        if sig != last_steps_sig:
+            ev["steps"] = [dict(s) for s in steps]
+            last_steps_sig = sig
         yield _serialize(ev["type"], ev)
 
 
@@ -357,8 +392,9 @@ async def chat_stream_post(payload: ChatRequest, request: Request,
                            user: User = Depends(get_current_user)):
     """POST 版本（主力通道）：fetch + ReadableStream 消费，支持图片与附件。
     需登录才能问；消息/会话归属当前登录者（会话隔离）。"""
-    if not payload.message and not payload.images:
-        raise HTTPException(status_code=422, detail="message 与 images 至少要有一个")
+    if not payload.message and not payload.images and not payload.attachments:
+        raise HTTPException(status_code=422,
+                            detail="message / images / attachments 至少要有一个")
     return StreamingResponse(
         _bridge(payload.domain, payload.message, payload.session_id, db,
                 images=payload.images,
@@ -455,11 +491,15 @@ async def delete_messages(
     """会话回滚：截断到 after_id。前端"重新生成"= 回滚到提问前 + 重发问题。
     会话隔离：只能回滚自己有权的会话。"""
     _check_session_access(db, session_id, user)
+    # 回滚区间里的图片/附件同样要先清。外键无级联，漏清必撞 1451 → 500，
+    # 而前端 regenerate 遇回滚失败会直接中止，表现为"点重新生成没反应"。
+    assets = purge_session_assets(db, session_id, after_id)
     result = db.execute(
         delete(Message).where(Message.session_id == session_id, Message.id > after_id)
     )
     db.commit()
-    return {"session_id": session_id, "after_id": after_id, "deleted": result.rowcount}
+    return {"session_id": session_id, "after_id": after_id, "deleted": result.rowcount,
+            "deleted_assets": assets}
 
 
 @router.post("/attachments")

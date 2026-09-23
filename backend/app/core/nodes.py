@@ -308,6 +308,19 @@ def generate_stream(state: dict) -> Iterator[str]:
     )
 
 
+def selfcheck_enabled(state: dict, answer: str) -> bool:
+    """自评这一步是否真的会跑（enable 开 + 有正文 + 不是拒答）。
+
+    单独抽成函数是给 engine 用的：引擎要在进入自评前发一个进度事件。
+    条件判断若两边各写一套，迟早漂移成"面板说有自评、实际没跑"。
+    """
+    sc = (load_domain(state["domain"]).get("selfcheck")) or {}
+    if not sc.get("enable") or not (answer or "").strip():
+        return False
+    # 拒答/反问不需要自评（答案本就没有可核查的断言）
+    return not any(m in answer for m in _REFUSAL_MARKERS)
+
+
 def selfcheck(state: dict, answer: str) -> dict:
     """生成后自评（Self-RAG 反思）：答案是否被资料支持 + 关键点是否答到。
 
@@ -318,13 +331,10 @@ def selfcheck(state: dict, answer: str) -> dict:
     config selfcheck.enable=false / 回答本身就是拒答 → 跳过，不花 LLM 调用。
     解析失败退回 supported=True（宁可漏判，不误伤好答案、不触发无谓补检索）。
     """
+    if not selfcheck_enabled(state, answer):
+        return {}
     cfg = load_domain(state["domain"])
     sc = cfg.get("selfcheck") or {}
-    if not sc.get("enable") or not (answer or "").strip():
-        return {}
-    # 拒答/反问不需要自评（答案本就没有可核查的断言）
-    if any(m in answer for m in _REFUSAL_MARKERS):
-        return {}
 
     hits = state.get("hits") or []
     materials = "\n\n".join(

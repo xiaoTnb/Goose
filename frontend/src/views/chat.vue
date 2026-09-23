@@ -299,7 +299,7 @@
           <span v-for="(f, i) in pendingFiles" :key="'file' + i" class="chip">
             <span class="chip-name"><el-icon><Document /></el-icon>{{ f.filename }}</span>
             <span v-if="f.loading" class="chip-loading">解析中…</span>
-            <span v-else-if="f.error" class="chip-error">解析失败</span>
+            <span v-else-if="f.error" class="chip-error" :title="f.error">解析失败</span>
             <span class="chip-x" @click="removeFile(i)">×</span>
           </span>
         </div>
@@ -460,7 +460,11 @@ const scrollToBottom = () => {
   })
 }
 
-// ---- 思考事件流 → 当前 assistant 消息的 thinking 数组 ----
+// ---- 思考面板：以服务端下发的 steps 为唯一真相源 ----
+// 以前是前端按事件类型自己推断该画哪个节点（beginStage/finishStage），与引擎真实
+// 路径是两套实现，必然漂移：判官未过但引擎不改写时，面板会多出一个从未执行过的
+// "改述"节点；联网搜索节点又因为后端没折叠进 thinking，切会话回看时凭空消失。
+// 现在服务端把思考步骤随事件下发，前端只负责渲染 —— 实时看到的与回看的是同一份。
 const currentAssistant = () => {
   for (let i = messages.value.length - 1; i >= 0; i--) {
     if (messages.value[i].role === 'assistant') return messages.value[i]
@@ -469,14 +473,14 @@ const currentAssistant = () => {
 }
 
 // ============ 打字机引擎：思考过程与回答都逐字打出 ============
-// 思考行是"阶段行"：发送即创建（如"检索：正在检索知识库"），对应事件到达时实时替换
-// 文案并平滑续打（游标回退到公共前缀），阶段完结(pending=false)且打完后才让出队列。
+// 思考行由 syncSteps 按服务端快照增删；文案更新时游标回退到公共前缀平滑续打。
 // 回答项 {kind:'ans', text} 逐字拼进 content。done 后 fastMode 加速消化。
 const typeQueue = []
 let typeTimer = null
 let fastMode = false
 let afterDrained = null
-let stageLine = null          // 当前进行中的阶段思考行
+let webDeadline = 0           // 联网搜索倒计时截止时间戳（0 = 未在倒计时）
+let webTimer = null
 
 const enqueue = (item) => {
   typeQueue.push(item)
@@ -493,39 +497,75 @@ const stopTyper = () => {
   afterDrained = null
 }
 
+const stopWebCountdown = () => {
+  if (webTimer) { clearInterval(webTimer); webTimer = null }
+  webDeadline = 0
+}
+
 const commonPrefixLen = (a, b) => {
   let i = 0
   while (i < a.length && i < b.length && a[i] === b[i]) i++
   return i
 }
 
-// 开一个新阶段行：立即逐字打出"标签 + 进行中文案"
+// 新开一行思考：立即逐字打出"标签 + 说明"
 const beginStage = (label, detail) => {
   const last = currentAssistant()
-  if (!last) return
+  if (!last) return null
   if (!last.thinking) { last.thinking = []; last.thinkingCollapsed = false }
   const line = { label: '', detail: '', _labelFull: label, _full: detail, pending: true }
-  last.thinking.push(line)
-  stageLine = line
   const item = { kind: 'think', line, phase: 'label', pos: 0 }
   line._item = item
+  last.thinking.push(line)
   enqueue(item)
+  return line
 }
 
-// 阶段行文案实时替换：游标回退到公共前缀，差异部分平滑续打
+// 行文案更新：游标回退到公共前缀平滑续打；该行若已打完出队，则重新排队补打
 const replaceStageText = (line, newText) => {
   const common = commonPrefixLen(line._full, newText)
   line._full = newText
   const item = line._item
-  if (item && item.phase === 'detail' && item.pos > common) item.pos = common
+  if (!item) return
+  if (typeQueue.indexOf(item) >= 0) {
+    if (item.phase === 'detail' && item.pos > common) item.pos = common
+  } else {
+    item.phase = 'detail'
+    item.pos = common
+    enqueue(item)
+  }
 }
 
-// 完结当前阶段（可带最终文案），不再显示 pending 状态
-const finishStage = (finalDetail) => {
-  if (!stageLine) return
-  stageLine.pending = false
-  if (finalDetail !== undefined) replaceStageText(stageLine, finalDetail)
-  stageLine = null
+// 服务端思考步骤快照 → thinking 行（多退少补；文案变了平滑更新）
+const syncSteps = (steps) => {
+  if (!Array.isArray(steps) || !steps.length) return
+  const last = currentAssistant()
+  if (!last) return
+  if (!last.thinking) { last.thinking = []; last.thinkingCollapsed = false }
+  const cur = last.thinking
+  if (cur.length > steps.length) cur.splice(steps.length)
+  steps.forEach((s, i) => {
+    const label = s.label || '处理'
+    const detail = s.detail || ''
+    const line = cur[i]
+    if (!line) {
+      beginStage(label, detail)
+      return
+    }
+    if (line._labelFull !== label) {
+      line._labelFull = label
+      line.label = label
+    }
+    if (line._full !== detail) replaceStageText(line, detail)
+  })
+  // 只有最后一行还"进行中"（done / clarify 之后全部收尾）
+  cur.forEach((l, i) => { l.pending = !streamSettled && i === cur.length - 1 })
+}
+
+// 收尾：所有思考行都不再显示进行中
+const finishAllStages = () => {
+  const last = currentAssistant()
+  if (last && last.thinking) last.thinking.forEach((l) => { l.pending = false })
 }
 
 const typeTick = () => {
@@ -533,8 +573,15 @@ const typeTick = () => {
   const item = typeQueue[0]
   const last = currentAssistant()
 
-  if (!item || !last) {
-    if (!item && afterDrained) { const cb = afterDrained; afterDrained = null; cb() }
+  if (!item) {
+    if (afterDrained) { const cb = afterDrained; afterDrained = null; cb() }
+    return
+  }
+  // 消息被切走（换会话/新建）时打字机没有承载对象：清队收工。
+  // 以前这里只是 return，队列永久积压 → afterDrained 永不触发 → 一直显示"输出中"。
+  if (!last) {
+    typeQueue.length = 0
+    stopTyper()
     return
   }
 
@@ -546,11 +593,12 @@ const typeTick = () => {
       item.pos += 1
       line.label = line._labelFull.slice(0, item.pos)
       if (item.pos >= line._labelFull.length) { item.phase = 'detail'; item.pos = 0 }
-    } else {                             // 再逐字打详情（_full 可被事件实时替换）
+    } else {                             // 再逐字打详情（_full 可被实时替换）
       item.pos += step
       line.detail = line._full.slice(0, item.pos)
-      // 目标文案打完 且 阶段已完结 → 让出队列；pending 中则滞留等更新
-      if (item.pos >= line._full.length && !line.pending) typeQueue.shift()
+      // 打完就出队。以前这里额外要求 !line.pending，而 pending 行永远等不到出队 ——
+      // 一旦队首压着这样一行，整条队列就再也不前进，界面永久卡在"输出中"。
+      if (item.pos >= line._full.length) typeQueue.shift()
     }
   } else if (item.kind === 'ans') {
     if (item.base === undefined) item.base = last.content || ''
@@ -572,11 +620,17 @@ const toggleSources = (message) => {
   message.showSources = !message.showSources
 }
 
-// 阶段徽章配色：检索=蓝 判定=琥珀 改述=紫
+// 阶段徽章配色：检索族=蓝 判定/自评=琥珀 改述/生成=紫 联网=青
+// 画哪些节点由后端 steps 决定，这里只负责给已知标签配色，未知标签退回蓝色
 const stepClass = (label) => ({
+  看图: 'step-search',
+  理解: 'step-search',
   检索: 'step-search',
   判定: 'step-judge',
+  自评: 'step-self',
   改述: 'step-rewrite',
+  生成: 'step-rewrite',
+  联网: 'step-web',
 }[label] || 'step-search')
 
 const handleSubmitKey = (e) => {
@@ -679,6 +733,10 @@ const onImagePick = (e) => {
 const onFilePick = async (e) => {
   const files = [...(e.target.files || [])]
   e.target.value = ''
+  if (!files.length) return
+  // 附件解析接口要求登录（后端 get_current_user 强制），未登录就先引导登录。
+  // 否则选完文件只会拿到 401，用户只看到一句"解析失败"，根本猜不到是没登录。
+  if (!authState.user) { openLogin(); return }
   for (const file of files) {
     if (file.size > MAX_FILE_MB * 1024 * 1024) {
       ElMessage.warning(`「${file.name}」超过 ${MAX_FILE_MB}MB，未添加`)
@@ -697,6 +755,9 @@ const onFilePick = async (e) => {
     } catch (err) {
       entry.loading = false
       entry.error = err.message || '解析失败'
+      // 把真实原因（未登录 / 格式不支持 / 超限 / 服务异常）弹出来，
+      // 不能只在 chip 上留一句固定的"解析失败"
+      ElMessage.error(`「${entry.filename}」${entry.error}`)
     }
   }
 }
@@ -707,10 +768,26 @@ const removeFile = (i) => pendingFiles.value.splice(i, 1)
 const sendMessage = () => {
   if (isLoading.value) return
   if (!authState.user) { openLogin(); return }   // 未登录：拦截并引导登录（后端已强制）
-  if (pendingFiles.value.some((f) => f.loading)) return   // 附件还在解析，等它一下再发
+  // 解析中的附件先等一下。原来这里是静默 return —— 点了发送毫无反应，
+  // 用户会以为附件已经发出去了，所以改成明确提示。
+  if (pendingFiles.value.some((f) => f.loading)) {
+    ElMessage.warning('附件还在解析中，稍等一下再发送')
+    return
+  }
+  // 解析失败的附件在下面会被排除，这里必须明说，不能悄悄丢掉
+  const failed = pendingFiles.value.filter((f) => f.error)
+  if (failed.length) {
+    ElMessage.warning(
+      `${failed.length} 个附件未解析成功，本次已跳过：「${failed.map((f) => f.filename).join('、')}」`,
+    )
+  }
   const text = draft.value.trim()
   const images = pendingImages.value.map((p) => p.dataUrl)
-  if (!text && images.length === 0) return
+  const attachments = pendingFiles.value
+    .filter((f) => !f.loading && !f.error && f.text)
+    .map((f) => ({ filename: f.filename, text: f.text, url: f.url || '' }))
+  // 文字 / 图片 / 附件，三者有其一即可提问（后端校验已同步放宽）
+  if (!text && images.length === 0 && !attachments.length) return
   if (!sessionId.value) sessionId.value = newSessionId()
   rememberSession(sessionId.value)   // 记进本地名单：未登录时靠它找回，登录时靠它认领
 
@@ -719,9 +796,7 @@ const sendMessage = () => {
     session_id: sessionId.value,
     domain: 'goose',
     images,
-    attachments: pendingFiles.value
-      .filter((f) => !f.loading && !f.error && f.text)
-      .map((f) => ({ filename: f.filename, text: f.text, url: f.url || '' })),
+    attachments,
   }
   draft.value = ''
   pendingImages.value = []
@@ -739,7 +814,7 @@ const runStream = (payload) => {
   // 重置上一轮可能残留的打字队列
   typeQueue.length = 0
   stopTyper()
-  stageLine = null
+  stopWebCountdown()
   streamSettled = false
   pendingFinalize = null
 
@@ -772,7 +847,8 @@ const runStream = (payload) => {
     gotFinal = true
     typeQueue.length = 0
     stopTyper()
-    finishStage()
+    stopWebCountdown()
+    finishAllStages()
     const last = currentAssistant()
     if (last) {
       last.content = msg
@@ -785,51 +861,40 @@ const runStream = (payload) => {
     activeStream = null
   }
 
-  // 发送瞬间就开始打"检索中"，让用户立刻看到系统在干活
-  beginStage('检索', '正在检索知识库')
-
+  // 事件处理器只做两件事：① syncSteps 把服务端下发的思考步骤画出来
+  // ② 更新这条消息自身的状态。节点该不该出现、文案是什么，全部由引擎决定 ——
+  // 前端不再自己推断，也就不可能画出引擎没走过的节点。
   const source = streamChat(payload, {
-    retrieve: (data) => {
-      const hits = data.hits || []
-      const query = (data.queries && data.queries[0]) || ''
-      let detail
-      if (data.vision) detail = `看图提问：${query}`        // 图片被 VL 转写成了这句话
-      else if (!hits.length) detail = '未找到相关资料'
-      else detail = `『${query}』找到 ${hits.length} 条相关片段`
-      // 问法被优化过（多轮指代消解），展示"原话 → 实际检索问法"让流程透明
-      if (!data.vision && data.original_query && query && data.original_query !== query) {
-        detail += `（问法优化：${data.original_query} → ${query}）`
-      }
-      finishStage(detail)
-      // 附件轮后端跳过质检（没有 judge 事件），别开"判定"阶段行空转
-      if (hits.length > 0 && !data.attachments_used) beginStage('判定', '正在判定资料是否可用')
-    },
+    retrieve: (data) => syncSteps(data.steps),
+    judge: (data) => syncSteps(data.steps),
+    rewrite: (data) => syncSteps(data.steps),
     web_search: (data) => {
-      // 知识库检索空 → 后端转联网搜索兜底（Tavily）
-      if (data.status === 'searching') {
-        beginStage('检索', `知识库未命中，正在联网搜索：${data.query || ''}`)
-      } else if (data.status === 'done') {
-        const n = (data.hits || []).length
-        finishStage(`联网搜索找到 ${n} 条网络资料`)
-      } else {
-        finishStage('联网搜索未获取到结果')
+      syncSteps(data.steps)
+      if (data.status !== 'searching') {
+        stopWebCountdown()
+        return
       }
-    },
-    judge: (data) => {
-      let verdict = `相关度 ${data.relevant ?? '-'} · 覆盖度 ${data.coverage ?? '-'} · ${data.passed ? '通过' : '未通过'}`
-      const scores = data.hit_scores || []
-      if (scores.length) verdict += ` · 逐条 ${scores.map((s) => Number(s).toFixed(1)).join(' / ')}`
-      if (data.dropped) verdict += ` · 剔除 ${data.dropped} 条弱资料`
-      finishStage(verdict)
-      if (!data.passed) beginStage('改述', '正在换个角度改写问题')
-    },
-    rewrite: (data) => {
-      finishStage(data.query || '已改写')
-      beginStage('检索', '正在用新问法重新检索')
+      // 联网期间没有别的进度可显示，用后端给的总时长上限做倒计时，
+      // 免得用户对着"正在联网搜索"干等（实测不设上限时单次跑了 30 秒）
+      stopWebCountdown()
+      const secs = Math.max(1, Math.round((data.timeout_ms || 12000) / 1000))
+      webDeadline = Date.now() + secs * 1000
+      const render = () => {
+        const last = currentAssistant()
+        const line = last && last.thinking && last.thinking[last.thinking.length - 1]
+        if (!line || line._labelFull !== '联网') return
+        const left = Math.max(0, Math.ceil((webDeadline - Date.now()) / 1000))
+        replaceStageText(line, `知识库未命中，正在联网搜索…剩余 ${left} 秒`)
+      }
+      render()
+      webTimer = setInterval(() => {
+        if (!webDeadline || Date.now() >= webDeadline) { stopWebCountdown(); return }
+        render()
+      }, 1000)
     },
     clarify: (data) => {
       // 判官判定问题模糊：本轮不硬答，反问用户（后端已落库，多轮历史不断链）
-      finishStage('问题偏模糊，先澄清再答')
+      syncSteps(data.steps)
       const last = currentAssistant()
       if (last) {
         last.clarify = true
@@ -842,31 +907,34 @@ const runStream = (payload) => {
       if (data.user_msg_id) userMsg.id = data.user_msg_id
       gotFinal = true
       streamSettled = true
+      stopWebCountdown()
+      finishAllStages()
       isLoading.value = false
       activeStream = null
       source.close()
       refreshSessions()
     },
     token: ({ delta }) => {
-      finishStage()          // 兜底：判定通过的残留阶段行在此完结
+      // 思考行不再由 token 兜底收尾：步骤完全由 syncSteps 按服务端快照维护
       if (delta) enqueue({ kind: 'ans', text: delta })
     },
     selfcheck: (data) => {
       // 生成后自评不达标：记在思考步骤里（答案已在流式输出中，只提示不重跑）
-      const miss = (data.missing || []).join('、') || '无明显遗漏'
-      const text = `答案未经资料充分支持（置信度 ${data.confidence ?? '-'}），遗漏点：${miss}`
-      beginStage('自评', text)
-      finishStage(text)
+      syncSteps(data.steps)
       const last = currentAssistant()
       if (last) last.selfcheck = data
     },
     done: (data) => {
       // 回答已生成完：加速消化队列里积压的字符，打完后收尾收合
       gotFinal = true
+      stopWebCountdown()
+      syncSteps(data.steps)
       const finalize = () => {
         if (streamSettled) return
         streamSettled = true
         pendingFinalize = null
+        // 收尾所有思考行：不置 false 的话残留的 pending 行会让"正在思考"一直亮着
+        finishAllStages()
         const last = currentAssistant()
         if (last) {
           last.content = data.answer || last.content || ''
@@ -1012,7 +1080,8 @@ const stopGeneration = () => {
   activeStream = null
   typeQueue.length = 0
   stopTyper()
-  finishStage()
+  stopWebCountdown()
+  finishAllStages()
   const last = currentAssistant()
   if (last) {
     if (!last.content) last.content = '（已停止生成）'
@@ -1844,6 +1913,16 @@ watch(() => authState.user, async (u, prev) => {
 .step-rewrite {
   color: #7c3aed;
   background: #ece7fc;
+}
+
+.step-web {
+  color: #0f766e;
+  background: #dcf5f1;
+}
+
+.step-self {
+  color: #92400e;
+  background: #fbeee0;
 }
 
 .thinking-detail {

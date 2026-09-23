@@ -18,7 +18,7 @@ import time
 from typing import AsyncIterator, Optional
 
 from app.core import nodes
-from app.core.web_search import search_web
+from app.core.web_search import DEFAULT_TIMEOUT_S, search_web
 from app.domains.config import load_domain
 
 
@@ -87,7 +87,15 @@ async def ask_stream(
 
     try:
         # ============ 前置：多模态转写 + 多轮指代消解（按需触发） ============
+        # 这两个节点各含一次模型调用（VL / flash），耗时以秒计。以前它们不发任何事件，
+        # 前端那几秒只能挂着预置的"正在检索知识库"——面板与真实节点对不上的主因之一。
+        if state["images"]:
+            yield {"type": "stage", "name": "vision", "label": "看图",
+                   "detail": "正在识别图片内容"}
         state.update(nodes.vision_transcribe(state))    # 有图才走，一次 VL 调用
+        if state["history"] and cfg.get("retrieve", {}).get("contextualize", True):
+            yield {"type": "stage", "name": "contextualize", "label": "理解",
+                   "detail": "正在结合上文补全问题"}
         state.update(nodes.contextualize(state))        # 有历史才走，一次 flash 调用
 
         # ============ 评审 → 改写 → 重试 环 ============
@@ -144,6 +152,7 @@ async def ask_stream(
                     "passed": True,
                     "hit_scores": hit_scores,
                     "dropped": before - len(state["hits"]),   # 被剔除的弱块数
+                    "will_rewrite": False,          # 前端据此决定要不要画"改述"节点
                 }
                 break
 
@@ -164,9 +173,14 @@ async def ask_stream(
                     "passed": False,
                     "hit_scores": hit_scores,
                     "dropped": len(hits),          # 全数剔除，前端会显示"剔除 N 条弱资料"
+                    "will_rewrite": False,         # 剔光了，改写也找不到资料，直接出环
                 }
                 break
 
+            # 会不会真的改写？到上限就不再改写、直接出环。
+            # 前端以前只看 passed 就画"改述"节点，于是这两条「不改写」的路径
+            # 会在面板上留下一个引擎从未执行的幽灵节点 —— 所以把决定权交回引擎。
+            will_rewrite = state["attempts"] < max_rw
             yield {
                 "type": "judge",
                 "relevant": state["relevant"],
@@ -174,12 +188,13 @@ async def ask_stream(
                 "passed": False,
                 "hit_scores": hit_scores,
                 "dropped": 0,
+                "will_rewrite": will_rewrite,
             }
 
             # 3.5 到上限仍不过 → 剔一遍弱块再出环。
             #     这一步是关键：判定不通过时 hits 还是原始召回，若直接出环，
             #     generate 会看到满屏"资料"而硬答无关问题。
-            if state["attempts"] >= max_rw:
+            if not will_rewrite:
                 state["hits"] = kept
                 break
 
@@ -199,9 +214,17 @@ async def ask_stream(
         web_cfg = cfg.get("retrieve", {}).get("web_search") or {}
         if web_cfg.get("enable") and not state.get("hits") and not has_attachments:
             q = state.get("active_query") or state["query"]
-            yield {"type": "web_search", "status": "searching", "query": q}
-            web_hits = search_web(q, max_results=int(web_cfg.get("max_results", 5)))
-            if web_hits:
+            web_timeout = float(web_cfg.get("timeout_s", DEFAULT_TIMEOUT_S))
+            # timeout_ms 交给前端：联网期间没有别的进度可显示，前端拿它做倒计时，
+            # 别让用户对着"正在联网搜索"干等（实测一次干等了 30 秒）。
+            yield {"type": "web_search", "status": "searching", "query": q,
+                   "timeout_ms": int(web_timeout * 1000)}
+            web_hits = search_web(q, max_results=int(web_cfg.get("max_results", 5)),
+                                  timeout_s=web_timeout)
+            if web_hits is None:
+                # 超时：不静默降级成"无结果"，明确告诉用户这一轮为什么没答案
+                yield {"type": "web_search", "status": "timeout"}
+            elif web_hits:
                 state["hits"] = web_hits
                 state["web_used"] = True
                 yield {
@@ -213,6 +236,8 @@ async def ask_stream(
                 yield {"type": "web_search", "status": "none"}
 
         # ============ 出环收尾：generate 真流式 → token → done ============
+        yield {"type": "stage", "name": "generate", "label": "生成",
+               "detail": "正在组织回答"}
         answer_parts: list[str] = []
         for delta in nodes.generate_stream(state):
             answer_parts.append(delta)
@@ -227,10 +252,23 @@ async def ask_stream(
         # 不用 confidence 单独触发——supported 已是综合判断，二次阈值易误伤；
         # min_confidence 留给看板/评测做"低置信度占比"统计用。
         selfcheck: dict = {}
-        sc_cfg = cfg.get("selfcheck") or {}
-        if sc_cfg.get("enable"):
-            selfcheck = nodes.selfcheck(state, answer)
-            if selfcheck and not selfcheck.get("supported"):
+        if nodes.selfcheck_enabled(state, answer):
+            # 自评是一次完整的 LLM 往返，位置在「最后一个 token」之后、「done」之前。
+            # 这段以前完全静默，前端只会表现为"答案已经打完，却还显示输出中"——
+            # 先补一个 stage 事件，让面板明明白白显示正在自评。
+            yield {"type": "stage", "name": "selfcheck", "label": "自评",
+                   "detail": "正在核查答案是否有资料支持"}
+            # 自评是"锦上添花"：它失败绝不能连累已经生成的答案。
+            # 外层 try 会把它变成 error 事件，前端随即把整段回答换成错误提示 ——
+            # 实测踩过一次：几十个 token 已经发出去，用户最后只看到"引擎处理失败"。
+            try:
+                selfcheck = nodes.selfcheck(state, answer)
+            except Exception as e:  # noqa: BLE001
+                print(f"[warn] 自评失败已跳过（不影响答案）：{e}")
+                selfcheck = {}
+            # 无论达标与否都回一次结果：前端与落库都靠它把"正在自评"这一步收尾，
+            # 否则回看时会留下一条永远停在"正在核查…"的进行时步骤。
+            if selfcheck:
                 yield {"type": "selfcheck", **selfcheck}
 
         yield {

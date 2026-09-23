@@ -22,6 +22,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user_optional
+from app.core.chat_assets import purge_session_assets
 from app.models.common import get_db
 from app.models.feedback import MessageFeedback
 from app.models.message import Message
@@ -201,11 +202,16 @@ async def delete_session(
     if not _owns_session(db, session_id, user):
         raise HTTPException(status_code=404, detail="会话不存在或不属于你")
 
+    # chat_assets 必须先清：message_id → messages.id 的外键没有 ON DELETE CASCADE，
+    # 漏清会让下面的 DELETE messages 撞 MySQL 1451（父行被引用）→ 接口 500。
+    # 顺带把落盘的图片文件删掉，别让 uploads/chat 只增不减。
+    assets = purge_session_assets(db, session_id)
     n = db.execute(delete(Message).where(Message.session_id == session_id)).rowcount
     db.execute(delete(SessionMeta).where(SessionMeta.session_id == session_id))
     db.execute(delete(MessageFeedback).where(MessageFeedback.session_id == session_id))
     db.commit()
-    return {"ok": True, "session_id": session_id, "deleted_messages": n}
+    return {"ok": True, "session_id": session_id, "deleted_messages": n,
+            "deleted_assets": assets}
 
 
 # ---------------- 回答反馈（👍/👎）----------------

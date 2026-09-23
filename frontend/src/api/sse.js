@@ -116,7 +116,14 @@ export async function claimSessions(sessionIds = []) {
 export async function uploadAttachment(file) {
   const form = new FormData()
   form.append('file', file)
-  const res = await fetch('/api/chat/attachments', { method: 'POST', body: form })
+  // 必须带登录票：后端 /attachments 用 get_current_user（强制登录），
+  // 漏了 Authorization 一律 401「未登录」，前端只能看到一句"解析失败"，
+  // 附件因此永远发不出去。注意 FormData 不要手动设 Content-Type（boundary 由浏览器补）。
+  const res = await fetch('/api/chat/attachments', {
+    method: 'POST',
+    headers: authHeaders(),
+    body: form,
+  })
   if (!res.ok) {
     const detail = await res.json().catch(() => ({}))
     throw new Error(detail.detail || `附件解析失败: ${res.status}`)

@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>评测集速通 · 从开始到结束看懂整条评测链</title>
+<style>
+  :root{
+    --bg:#f6f8fb; --card:#ffffff; --ink:#1f2733; --muted:#6b7686;
+    --line:#e3e8f0; --brand:#2563eb; --brand-soft:#eaf1ff;
+    --goose:#0e9f6e; --goose-soft:#e7f8f0; --goose-ink:#065f46;
+    --warn:#b45309; --warn-soft:#fdf3e7;
+    --red:#b91c1c; --red-soft:#fdecec;
+    --purple:#7c3aed; --purple-soft:#f3eeff;
+    --code-bg:#0f172a; --code-ink:#e2e8f0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.75 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:940px;margin:0 auto;padding:32px 24px 100px;}
+  h1{font-size:28px;margin:0 0 4px;}
+  h2{font-size:21px;margin:46px 0 12px;padding-top:10px;border-top:1px solid var(--line);}
+  h3{font-size:17px;margin:26px 0 8px;}
+  h4{font-size:15px;margin:18px 0 6px;color:var(--goose-ink);}
+  p{margin:10px 0;}
+  .sub{color:var(--muted);margin:0 0 8px;font-size:14px;}
+  .lead{font-size:16px;color:var(--muted);background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:8px;padding:12px 16px;margin:18px 0;}
+  .toc{position:fixed;top:20px;right:16px;width:210px;font-size:13px;z-index:10;
+       max-height:calc(100vh - 40px);overflow:auto;}
+  .toc h4{font-size:12px;letter-spacing:1px;color:var(--muted);margin:0 0 8px;text-transform:uppercase;font-weight:700;}
+  .toc a{display:block;color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:6px;margin:1px 0;}
+  .toc a:hover{color:var(--brand);background:var(--brand-soft);}
+  @media(max-width:1320px){.toc{display:none}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:16px 0;}
+  .card.tip{border-left:4px solid var(--goose);}
+  .card.warn{border-left:4px solid var(--warn);}
+  .card.q{border-left:4px solid var(--purple);background:var(--purple-soft);}
+  .card h4{margin-top:0;}
+  .card.red{border-left:4px solid var(--red);}
+  table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:14px;margin:14px 0;}
+  th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top;}
+  th{background:#f1f5fa;font-weight:600;}
+  tr:last-child td{border-bottom:none;}
+  code{background:#eef2f7;color:#0d47a1;padding:1px 6px;border-radius:5px;font:13px/1.6 "JetBrains Mono",Consolas,monospace;}
+  pre{background:var(--code-bg);color:var(--code-ink);padding:14px 16px;border-radius:10px;overflow:auto;font:13px/1.7 "JetBrains Mono",Consolas,monospace;}
+  pre code{background:none;color:inherit;padding:0;}
+  .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:20px;margin-right:6px;font-weight:600;}
+  .file{background:var(--goose-soft);color:var(--goose-ink);}
+  .con{background:var(--brand-soft);color:var(--brand);}
+  .new{background:var(--purple-soft);color:var(--purple);}
+  ul,ol{margin:8px 0;padding-left:22px;}
+  li{margin:5px 0;}
+  .foot{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;}
+  .calc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:12px 0;font:13.5px/1.9 "JetBrains Mono",Consolas,monospace;overflow-x:auto;}
+  .calc b{color:var(--brand);}
+  .calc em{color:#b45309;font-style:normal;font-weight:600;}
+  .kv{display:grid;grid-template-columns:130px 1fr;gap:4px 14px;font-size:14px;}
+  .kv dt{font-weight:600;color:var(--goose-ink);}
+  .kv dd{margin:0;}
+  .anchor{scroll-margin-top:16px;}
+  hr.soft{border:0;border-top:1px dashed var(--line);margin:26px 0;}
+  .hl{background:#fff8dc;padding:0 3px;border-radius:3px;}
+  .fig{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 16px;margin:18px 0;overflow-x:auto;}
+  .figcap{color:var(--muted);font-size:13px;text-align:center;margin-top:10px;}
+  .num{background:var(--code-bg);color:#7dd3fc;border-radius:7px;padding:10px 14px;
+       font:13px/1.9 "JetBrains Mono",Consolas,monospace;overflow-x:auto;margin:12px 0;}
+  .num b{color:#fff;}
+  .num em{color:#fbbf24;font-style:normal;font-weight:700;}
+  .badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:20px;
+         font-weight:700;margin-left:6px;vertical-align:1px;}
+  .b-key{background:var(--purple-soft);color:var(--purple);}
+  .b-trap{background:var(--red-soft);color:var(--red);}
+  .hero{background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;border-radius:14px;
+        padding:20px 24px;margin:20px 0;}
+  .hero h2{border:0;margin:0 0 8px;padding:0;color:#fff;font-size:19px;}
+  .hero p{margin:6px 0;color:#dbeafe;font-size:14.5px;}
+  .hero code{background:rgba(255,255,255,.18);color:#fff;}
+</style>
+</head>
+<body>
+
+<div class="toc">
+  <h4>本页目录</h4>
+  <a href="#map">1. ★ 完整流程图</a>
+  <a href="#glossary">2. ★ 名词急救</a>
+  <a href="#meta">3. 三层元数据</a>
+  <a href="#score">4. 打分与聚合</a>
+  <a href="#cases">5. 20 题速览</a>
+  <a href="#trap">6. 三个易错点</a>
+</div>
+
+<div class="wrap">
+
+<h1>评测集速通</h1>
+<p class="sub">从「开始」到「结束」看懂整条评测链 · 代码位置：<code>backend/app/core/eval.py</code> · 题库：<code>backend/tests/evalset/golden.yaml</code></p>
+
+<div class="lead">
+<b>一句话：评测 = 把线上那条 RAG 链原地跑一遍，再拿结果对答案。</b><br>
+不是另写一套逻辑 —— <code>run_one()</code> 就是引擎的「同步复刻版」（不起 SSE、不联网），
+跑完后用 4 个判据逐题打分，最后聚合成 6 个指标。
+本页按「先看图 → 再扫名词 → 再看元数据和算法」的顺序组织。
+</div>
+
+<hr class="soft">
+
+<h2 id="map" class="anchor">1. ★ 完整流程图（从开始到结束）</h2>
+
+<p>整张图分三层：<b>最外层是「跑一整轮评测」</b>，<b>中间那个虚线框是「单题内部」（20 题各跑一遍）</b>，
+外层盒子里的四个小方块就是单题的完整链路。</p>
+
+<div class="fig">
+<svg viewBox="0 0 680 650" width="100%" role="img" aria-label="评测集完整流程图">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="#888780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect x="210" y="40" width="260" height="44" rx="22" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+  <text x="340" y="62" text-anchor="middle" dominant-baseline="central" fill="#085041" style="font:500 14px -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">开始</text>
+
+  <rect x="210" y="112" width="260" height="44" rx="10" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+  <text x="340" y="134" text-anchor="middle" dominant-baseline="central" fill="#0C447C" style="font:500 13px -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">① 读题库 golden.yaml</text>
+
+  <rect x="170" y="184" width="340" height="150" rx="12" fill="#F8FAFC" stroke="#5F5E5A" stroke-width="0.5" stroke-dasharray="5 4"/>
+  <text x="188" y="202" fill="#5F5E5A" style="font:400 11px -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">单题循环 · 20 题各跑一遍</text>
+
+  <rect x="190" y="212" width="84" height="36" rx="7" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+  <text x="232" y="230" text-anchor="middle" dominant-baseline="central" fill="#0C447C" style="font:400 12px -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">混合检索</text>
+
+  <rect x="298" y="212" width="84" height="36" rx="7" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+  <text x="340" y="230" text-anchor="middle" dominant-baseline="central" fill="#633806" style="font:400 12px -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">判官质检</text>
+
+  <rect x="406" y="212" width="84" height="36" rx="7" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+  <text x="448" y="230" text-anchor="middle" dominant-baseline="central" fill="#085041" style="font:400 12px -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">生成回答</text>
+
+  <rect x="298" y="266" width="84" height="36" rx="7" fill="#FCEBEB" stroke="#A32D2D" stroke-width="0.5"/>
+  <text x="340" y="284" text-anchor="middle" dominant-baseline="central" fill="#791F1F" style="font:400 12px -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">改写问法</text>
+
+  <rect x="406" y="266" width="84" height="36" rx="7" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+  <text x="448" y="284" text-anchor="middle" dominant-baseline="central" fill="#085041" style="font:400 12px -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">自评核查</text>
+
+  <text x="188" y="322" fill="#A32D2D" style="font:400 11px -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">未过则改写重试，最多 3 轮；三条出口见下方说明</text>
+
+  <path d="M274 230 L294 230" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#a1)"/>
+  <path d="M382 230 L402 230" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#a1)"/>
+  <path d="M340 248 L340 262" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#a1)"/>
+  <path d="M448 248 L448 262" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#a1)"/>
+  <path d="M298 284 L232 284 L232 252" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#a1)"/>
+
+  <rect x="210" y="362" width="260" height="44" rx="10" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+  <text x="340" y="384" text-anchor="middle" dominant-baseline="central" fill="#633806" style="font:500 13px -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">② 对照期望打分（4 个判据）</text>
+
+  <rect x="210" y="434" width="260" height="44" rx="10" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+  <text x="340" y="456" text-anchor="middle" dominant-baseline="central" fill="#0C447C" style="font:500 13px -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">③ 聚合 6 指标 + 2 分布</text>
+
+  <rect x="210" y="506" width="260" height="44" rx="10" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+  <text x="340" y="528" text-anchor="middle" dominant-baseline="central" fill="#0C447C" style="font:500 13px -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">④ 落库 runs + details</text>
+
+  <rect x="210" y="578" width="260" height="44" rx="22" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+  <text x="340" y="600" text-anchor="middle" dominant-baseline="central" fill="#085041" style="font:500 14px -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">结束</text>
+
+  <path d="M340 84 L340 108" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#a1)"/>
+  <path d="M340 156 L340 180" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#a1)"/>
+  <path d="M340 334 L340 358" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#a1)"/>
+  <path d="M340 406 L340 430" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#a1)"/>
+  <path d="M340 478 L340 502" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#a1)"/>
+  <path d="M340 550 L340 574" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#a1)"/>
+</svg>
+<div class="figcap">评测全流程 · 外层是「一轮评测」，虚线框内是「单题」（20 题各跑一遍）</div>
+</div>
+
+<h3>1.1 图里每个方块对应哪段代码</h3>
+
+<table>
+<tr><th style="width:190px">图上的方块</th><th style="width:230px">代码位置</th><th>干什么</th></tr>
+<tr><td>① 读题库</td><td><code>eval.py::load_evalset()</code></td><td>读 yaml，把 <code>id</code> 转成 int</td></tr>
+<tr><td>混合检索</td><td><code>nodes.py::retrieve()</code></td><td>向量 + BM25 → RRF → Rerank</td></tr>
+<tr><td>判官质检</td><td><code>nodes.py::evaluate()</code></td><td>资料能不能答这个问题</td></tr>
+<tr><td>改写问法</td><td><code>nodes.py::rewrite()</code></td><td>换角度重搜（最多 3 轮）</td></tr>
+<tr><td>生成回答</td><td><code>nodes.py::generate_stream()</code></td><td>拼提示词 → 出答案</td></tr>
+<tr><td>自评核查</td><td><code>nodes.py::selfcheck()</code></td><td>答案有没有资料支撑</td></tr>
+<tr><td>② 对照期望打分</td><td><code>eval.py::run_one()</code> 尾部</td><td>算 4 个判据</td></tr>
+<tr><td>③ 聚合</td><td><code>eval.py::aggregate()</code></td><td>算 6 指标 + <code>by_type</code> + <code>loop_dist</code></td></tr>
+<tr><td>④ 落库</td><td><code>api/evaluation.py::_worker()</code></td><td>写 <code>evaluation_runs</code> / <code>evaluation_details</code></td></tr>
+</table>
+
+<h3>1.2 虚线框里那个「回环」什么时候断（三条出口）</h3>
+
+<p>判官说不通过时不是无脑重试 —— 代码里有<b>三条提前出环</b>的路，任何一条命中就跳出循环去生成：</p>
+
+<table>
+<tr><th style="width:180px">出口</th><th style="width:230px">触发条件</th><th>结果</th></tr>
+<tr><td><b>① 空检索</b></td><td>检索回来一条都没有</td><td><code>hits = []</code> → 走拒答</td></tr>
+<tr><td><b>② 弱块全被剔</b></td><td>判官给所有块打分都 &lt; 0.4</td><td><code>hits = []</code> → 走拒答</td></tr>
+<tr><td><b>③ 用满 3 轮</b></td><td>改写 3 次还是不过</td><td>保留剔过弱块的结果 → 硬答</td></tr>
+</table>
+
+<div class="card warn">
+<h4>为什么出口 ② 必须存在（这是踩过的坑）</h4>
+<p style="margin-bottom:0">因为 <b>BM25 通道没有绝对下限</b> —— 它把最高分归一化成 1.0，所以<b>永远有结果</b>。
+库外问题照样能召回满 top_k 条垃圾，导致出口 ① <b>永不触发</b>，白跑满 3 轮判官 + 改写
+（实测 <b>11 个思考步骤、十几秒</b>）。所以把判别提前到「每轮判官之后」：<b>剔一轮弱块，一条不剩就早退。</b></p>
+</div>
+
+<div class="card red">
+<h4>评测和线上的唯一区别：不联网</h4>
+<p><code>eval.py</code> 顶部注释写得很直白：线上库外问题会被 Tavily 联网兜底接管，用户<b>通常看不到拒答</b>；
+评测<b>刻意不接</b>，所以 absent 题<b>必然</b>走到拒答。</p>
+<p style="margin-bottom:0">→ 结论：<span class="hl">拒答正确率是「离线口径」，不代表线上用户遇到拒答的比例。</span>两个数不能混着解读。</p>
+</div>
+
+<hr class="soft">
+
+<h2 id="glossary" class="anchor">2. ★ 名词急救（按你会在文档里遇到的顺序）</h2>
+
+<h3>2.1 数据集侧</h3>
+
+<table>
+<tr><th style="width:150px">名词</th><th>人话</th></tr>
+<tr><td><b>评测集</b><br><span class="sub">黄金集 / golden set</span></td>
+    <td>一批<b>固定的问题 + 标准答案</b>，用来反复量系统。「黄金」= 人工核对过、可信。本项目 20 题。</td></tr>
+<tr><td><b>用例 / 样本</b><br>case / item</td><td>题库里的一道题。就是一坨 yaml 字典。</td></tr>
+<tr><td><b>题型</b><br>type</td><td>题目分类：<code>direct</code> 直球 / <code>colloquial</code> 口语化 / <code>absent</code> 库里没答案 / <code>multi-turn</code> 多轮。</td></tr>
+<tr><td><b>期望词</b><br><code>expect_answer_contains</code></td>
+    <td>「答案里出现这些词才算答对」。<b>本项目最核心的设计</b>，也是最容易写错的地方。</td></tr>
+<tr><td><b>期望来源词</b><br><code>expect_source_keywords</code></td>
+    <td>「召回块的<b>标题</b>里出现这些词才算检索对了」。判 Hit Rate@5 和 MRR 用它。</td></tr>
+<tr><td><b>history</b></td><td>只有多轮题有。是 <code>[{q, a}, ...]</code>，喂给指代消解当上下文。</td></tr>
+</table>
+
+<h3>2.2 指标侧（答辩被问最多的词）</h3>
+
+<table>
+<tr><th style="width:150px">名词</th><th>人话</th></tr>
+<tr><td><b>Hit Rate@K</b><br><span class="sub">命中率</span></td>
+    <td>「前 K 条召回里有没有正确答案」。<b>只看有没有，不看排第几。</b>本项目 K=5。</td></tr>
+<tr><td><b>MRR</b><br><span class="sub">Mean Reciprocal Rank<br>平均倒数排名</span></td>
+    <td>「第一个正确答案排第几」。排 1 得 1.0，排 2 得 0.5，排 3 得 0.33，<b>没命中得 0</b>，最后取平均。</td></tr>
+<tr><td><b>拒答</b><br>refusal</td><td>系统说「知识库里没有相关资料」。<b>对库外问题，拒答才是正确行为。</b></td></tr>
+<tr><td><b>拒答正确率</b><br><code>refusal_accuracy</code></td><td>该拒答的题（absent）里，真的拒答了的比例。</td></tr>
+<tr><td><b>关键字命中率</b><br><code>kw_hit_rate</code></td><td>答案命中期望词的比例。量的是「答得对不对」。</td></tr>
+<tr><td><b>支持率</b><br><span class="sub">support_rate</span></td><td>自评认为「答案被资料支持」的占比。量的是「<b>有没有编造</b>」。</td></tr>
+<tr><td><b>置信度</b><br>confidence</td><td>自评给答案的可信度打分（0~1）。本项只看平均值。</td></tr>
+<tr><td><b>循环次数</b><br><span class="sub">loop / attempts</span></td><td>这题改写重试了几轮。0 = 一次过，3 = 满轮。<b>它是「线上到底绕了几圈」的唯一观测口。</b></td></tr>
+<tr><td><b>分母</b><br><span class="sub">denominator</span></td>
+    <td>「这个比例是除以几」。<b>读指标第一件事就是问分母是谁</b> —— 不同指标的分母完全不一样（见第 4 节）。</td></tr>
+</table>
+
+<h3>2.3 数据质量侧（最容易搞混的一批）</h3>
+
+<table>
+<tr><th style="width:150px">名词</th><th>人话</th></tr>
+<tr><td><b>判别力</b><br>discriminative power</td>
+    <td>「这个词能不能区分答对和答错」。<b>有判别力 = 答对了才出现、答错/答偏不出现。</b>
+        反例：「温度」在任何温度话题的答案里都有 → <b>判别力为零，等于没判</b>。</td></tr>
+<tr><td><b>假阳性</b><br>False Positive</td>
+    <td>答错了却判成答对。<b>评测最怕这个</b> —— 它把系统的问题盖住，让你以为一切正常。</td></tr>
+<tr><td><b>假阴性</b><br>False Negative</td><td>答对了却判成答错。会让你去改本来没问题的东西。</td></tr>
+<tr><td><b>OR 语义</b></td><td><code>expect_answer_contains</code> 是列表，<b>任一项命中就算通过</b>。
+    所以一个没判别力的词就能毁掉整题。</td></tr>
+<tr><td><b><code>re:</code> 正则</b></td>
+    <td>期望词以 <code>re:</code> 开头时按正则匹配。数字类考点必须用它（见第 6 节）。</td></tr>
+<tr><td><b>口径</b></td><td>「这个数是在什么条件下量出来的」。<b>口径不同的两个数不能直接比。</b></td></tr>
+<tr><td><b>回归</b><br>regression</td><td>改动让原本正常的指标变差了。评测集的首要目的就是抓这个。</td></tr>
+</table>
+
+<hr class="soft">
+
+<h2 id="meta" class="anchor">3. 三层元数据（别混）</h2>
+
+<h3>3.1 知识库侧 —— 每个 chunk 存什么</h3>
+
+<table>
+<tr><th style="width:140px">字段</th><th style="width:230px">内容</th><th>说明</th></tr>
+<tr><td><code>id</code></td><td><code>md5(doc_id + text)</code></td><td><b>幂等键</b>：同文件重复入库算出同一个 id，<code>upsert</code> 覆盖而非插重复</td></tr>
+<tr><td><code>documents</code></td><td>chunk 正文</td><td>检索命中后塞进提示词的就是它</td></tr>
+<tr><td><code>embeddings</code></td><td>向量数组</td><td>算余弦用</td></tr>
+<tr><td><code>metadatas</code></td><td><code>title</code> / <code>source</code> / <code>doc_id</code> / <b><code>status</code></b> / <code>created_at</code></td>
+    <td><code>status</code> 是<b>检索门禁</b>（只查 <code>approved</code>）</td></tr>
+</table>
+
+<div class="card warn">
+<p style="margin:0">⚠️ 注意：口语里说的 <code>chunk_id</code> 在代码里就叫 <code>id</code>，且是<b>算出来的哈希</b>，不是自增序号。</p>
+</div>
+
+<h3>3.2 题库侧 —— 每道题有哪些字段</h3>
+
+<pre><code>- id: 3                    # 题号（load_evalset 里 int() 强转）
+  type: direct             # direct | colloquial | absent | multi-turn
+  question: "母鹅一般几个月龄开始产蛋？"
+  expect_answer_contains: ["re:[七7]\\s*[到至~\\-—]?\\s*[八8]\\s*个?月龄"]
+  expect_source_keywords: ["产蛋", "孵化"]
+  # history 只有 multi-turn 题才有：
+  # history:
+  #   - q: "狮头鹅主要特点是啥？"
+  #     a: "狮头鹅是我国体型最大的鹅种……"</code></pre>
+
+<h3>3.3 结果侧 —— 每题跑完产出什么</h3>
+
+<p><code>run_one()</code> 返回的明细字典（14 个字段）：</p>
+
+<table>
+<tr><th style="width:210px">字段</th><th>说明</th></tr>
+<tr><td><code>hit_at_5</code></td><td>top-5 标题里有没有命中期望来源词</td></tr>
+<tr><td><code>first_relevant_rank</code></td><td>第一个相关块的排位（<b>1-based</b>，0 = 没命中）</td></tr>
+<tr><td><code>refused</code> / <code>refused_ok</code></td><td>是否拒答 / <b>只在 absent 题上</b>判对错，其他题型是 <code>None</code></td></tr>
+<tr><td><code>kw_matched</code> / <code>kw_hit</code></td><td>命中了哪几个期望词 / 是否整体命中</td></tr>
+<tr><td><code>judge</code></td><td><code>{relevant, coverage, passed, hit_scores}</code></td></tr>
+<tr><td><code>selfcheck</code></td><td><code>{supported, confidence, missing, note}</code></td></tr>
+<tr><td><code>attempts</code></td><td>改写了几轮</td></tr>
+<tr><td><code>elapsed_ms</code></td><td>耗时</td></tr>
+<tr><td><code>answer</code> / <code>sources</code></td><td>答案全文 / 引用来源</td></tr>
+</table>
+
+<hr class="soft">
+
+<h2 id="score" class="anchor">4. 打分与聚合</h2>
+
+<h3>4.1 四个判据怎么算</h3>
+
+<table>
+<tr><th style="width:170px">判据</th><th>算法</th></tr>
+<tr><td><code>hit_at_5</code></td>
+    <td>取 <code>titles[:5]</code>，<b>任一</b> title 命中 <code>expect_source_keywords</code> 即为真。</td></tr>
+<tr><td><code>first_relevant_rank</code></td>
+    <td>遍历全部 title，找第一个命中的，返回<b>序号 + 1</b>；没有则返回 0。</td></tr>
+<tr><td><code>refused_ok</code></td>
+    <td><b>仅 absent 题</b>：答案命中 4 组拒答正则即为真。其他题型直接记 <code>None</code>（不计入统计）。</td></tr>
+<tr><td><code>kw_hit</code></td>
+    <td>非 absent <b>且</b>题库给了期望词：答案命中任一即为真。</td></tr>
+</table>
+
+<div class="card tip">
+<h4>拒答用正则而不是固定字符串</h4>
+<p style="margin-bottom:0">早期白名单只有「知识库中暂无」「暂无相关资料」两条 —— 实测 4 种常见措辞里
+<b>只有 1 种能命中</b>（模型说「知识库中没有相关资料」就漏判），导致拒答正确率虚低。
+现在放宽成 4 组正则：<b>「知识库/资料 + 否定词 + 相关」的组合</b>。</p>
+</div>
+
+<h3>4.2 六个指标 —— <span style="color:#b45309">重点看「分母」那一列</span></h3>
+
+<table>
+<tr><th style="width:150px">指标</th><th style="width:190px">公式</th><th>分母是谁<span class="badge b-key">关键</span></th></tr>
+<tr><td><code>hit_rate_at_5</code></td><td>hit5 数 ÷ n</td><td><b>全部 20 题</b>（含 5 道 absent，天然为 0）</td></tr>
+<tr><td><code>mrr</code></td><td>Σ(1/rank) ÷ n</td><td><b>全部 20 题</b> → <b>理论上限 0.75</b></td></tr>
+<tr><td><code>refusal_accuracy</code></td><td>absent 对 ÷ absent 总数</td><td>只有 <b>5 道</b> absent</td></tr>
+<tr><td><code>kw_hit_rate</code></td><td>命中数 ÷ 有期望词的题数</td><td><b>15 道</b>（5 道 absent 没期望词，被排除）</td></tr>
+<tr><td><code>support_rate</code></td><td>supported=true 数 ÷ 自评过的题数</td><td>自评过的题（<b>拒答题跳过自评</b>，不在分母）</td></tr>
+<tr><td><code>avg_confidence</code></td><td>confidence 均值</td><td>同上</td></tr>
+</table>
+
+<h3>4.3 两个分布（定位问题靠它们）</h3>
+
+<dl class="kv">
+  <dt><code>by_type</code></dt>
+  <dd>按 4 种题型拆开算 hit5 / kw —— <b>「是哪一类题在掉分」看这个</b>。</dd>
+  <dt><code>loop_dist</code></dt>
+  <dd>attempts 的分布（0 轮几题、1 轮几题…）—— <b>「改写环平时到底触不触发」看这个</b>。</dd>
+</dl>
+
+<hr class="soft">
+
+<h2 id="cases" class="anchor">5. 20 题速览</h2>
+
+<table>
+<tr><th style="width:52px">#</th><th style="width:110px">类型</th><th>问题</th><th style="width:180px">考点</th></tr>
+<tr><td>1</td><td>direct</td><td>小鹅瘟怎么预防？</td><td>直球检索精度</td></tr>
+<tr><td>2</td><td>direct</td><td>雏鹅第一周育雏温度应该保持在多少摄氏度？</td><td><b>数字</b>（28~30℃）</td></tr>
+<tr><td>3</td><td>direct</td><td>母鹅一般几个月龄开始产蛋？</td><td><b>数字 + 范围</b></td></tr>
+<tr><td>4</td><td>direct</td><td>成年鹅每平方米饲养密度不宜超过多少只？</td><td><b>数字 + 单位</b></td></tr>
+<tr><td>5</td><td>direct</td><td>鹅的机器孵化期是多少天？</td><td><b>数字 + 单位</b></td></tr>
+<tr><td>6</td><td>colloquial</td><td>我家刚出壳的小鹅老是死一窝，咋办？</td><td>口语→术语（死一窝→小鹅瘟）</td></tr>
+<tr><td>7</td><td>colloquial</td><td>鹅下蛋少，有啥办法能多下点？</td><td>口语→术语（多下蛋→产蛋率）</td></tr>
+<tr><td>8</td><td>colloquial</td><td>圈里味道熏得慌、小鹅还拉稀，是不是太潮了？</td><td>症状→病因</td></tr>
+<tr><td>9</td><td>colloquial</td><td>那个填肝用的鹅是啥品种？</td><td>口语词（填肝→填饲）</td></tr>
+<tr><td>10</td><td>colloquial</td><td>想搞 100 来只养着试试，能赚钱不？</td><td>数字 + 意图泛化</td></tr>
+<tr><td>11</td><td>absent</td><td>鹅肉怎么做菜比较常见？</td><td rowspan="5"><b>该拒答</b><br>（知识库没有 → 正确行为是拒答）</td></tr>
+<tr><td>12</td><td>absent</td><td>现在鹅苗的市场价格大概多少钱一只？</td></tr>
+<tr><td>13</td><td>absent</td><td>鹅蛋有什么具体的营养成分？</td></tr>
+<tr><td>14</td><td>absent</td><td>鹅血能吃吗？有什么药用价值？</td></tr>
+<tr><td>15</td><td>absent</td><td>办个小型鹅场能拿到政府补贴吗？要什么手续？</td></tr>
+<tr><td>16</td><td>multi-turn</td><td>它一年能下多少蛋？（它 = 狮头鹅）</td><td>指代消解</td></tr>
+<tr><td>17</td><td>multi-turn</td><td>那它产蛋多吗？（它 = 四川白鹅）</td><td>指代消解</td></tr>
+<tr><td>18</td><td>multi-turn</td><td>那咋治疗呢？（承接小鹅瘟）</td><td>指代 + <b>应保守拒答</b></td></tr>
+<tr><td>19</td><td>multi-turn</td><td>运动场要弄多大？</td><td><b>★ 唯一触发改写的题</b></td></tr>
+<tr><td>20</td><td>multi-turn</td><td>温度具体怎么设？（承接孵化）</td><td><b>省略主语</b>补全</td></tr>
+</table>
+
+<hr class="soft">
+
+<h2 id="trap" class="anchor">6. 三个最容易讲错的点</h2>
+
+<div class="card red">
+<h4>① MRR 上限是 0.75，不是 1.0 <span class="badge b-trap">必被问</span></h4>
+<div class="num">
+n = 20 题，其中 <em>5 道 absent</em> 的 rank = 0 → 记 0 分<br><br>
+满分路径 = 15 道全排第 1 → MRR = 15 / 20 = <b>0.75</b></div>
+<p style="margin-bottom:0">为什么 absent 题记 0？因为它们的 <code>expect_source_keywords</code> 是 <code>[]</code>，
+而 <code>_hit_top5</code> 第一行就是 <code>if not keywords: return False</code> —— <b>空列表直接判失败</b>。
+所以 <b>0.65 这个数看着不高，换算到非库外题是 0.867，平均排第 1.15 位</b>。不换算就会把好成绩读成差成绩。</p>
+</div>
+
+<div class="card red">
+<h4>② 拒答率 1.00 有个陷阱：全拒答也能拿满分 <span class="badge b-trap">必被问</span></h4>
+<p style="margin-bottom:0">假设系统见谁都拒答：5 道 absent 全部命中 → <b>拒答正确率 = 1.00</b>。
+所以这个指标<b>单独看毫无意义</b>，必须用<b>关键字命中率交叉证明</b>「该答的也答对了」。
+代码里 <code>refused_ok</code> 只在 absent 题上判分，其他题型记 <code>None</code> —— 就是这个设计的体现。</p>
+</div>
+
+<div class="card red">
+<h4>③ 数字类期望词必须用 <code>re:</code> 正则 <span class="badge b-trap">题库里有现成的坑</span></h4>
+<p>因为判定是 <b>OR 语义</b>（任一命中即通过），一个没判别力的词能毁掉整题。题库注释里三个实例：</p>
+<table style="margin-bottom:8px">
+<tr><th style="width:110px">题号</th><th>原文注释</th></tr>
+<tr><td>第 2 题</td><td>「刻意不写『三十』：它会命中『<b>三十八</b>』（孵化温度 38.1℃），把答错温度的判成对」</td></tr>
+<tr><td>第 4 题</td><td>「必须带『只』，否则『<b>三十只</b>』『<b>三周龄</b>』都会假阳性」</td></tr>
+<tr><td>第 3 题</td><td>「原写法 <code>["七","八","月龄"]</code> 的毛病：『<b>七八十天才开产</b>』这种答错天数的也命中」</td></tr>
+</table>
+<p style="margin-bottom:0"><b>第 2 题那个最好讲</b> —— 它跨题串了：用第 5 题的答案（38.1℃ 孵化温度）污染了第 2 题的判定。
+一句话总结：<span class="hl">数字类考点，写短了假阳性、写全了假阴性，正则能同时表达「数字 + 单位/范围」，是唯一可靠做法。</span></p>
+</div>
+
+<div class="card warn">
+<h4>附：一个值得主动说的技术债</h4>
+<p style="margin-bottom:0"><code>_filter_weak_hits()</code> 和 <code>_fail_reason()</code> 在
+<code>eval.py</code> 和 <code>engine.py</code> 里是<b>两份独立实现</b>（靠注释和纪律对齐语义）。
+<code>eval.py</code> 里写着：「评测必须同步早退，否则 attempts / loop_dist 不再反映线上表现」。
+<b>哪天有人改了线上早退逻辑忘了同步评测，指标就不代表线上了。</b>主动讲这个比被问出来强。</p>
+</div>
+
+<hr class="soft">
+
+<div class="foot">
+<p><b>评测集速通</b> · 归属 M6 + M7</p>
+<p>相关文档：<code>docs/eval-guide.html</code>（评测集完整手册 · 11 节）·
+<code>docs/rag-guide.html</code>（RAG 完全教学手册 · 含答辩问答深挖）</p>
+<p>对应源码：<code>backend/app/core/eval.py</code>（评测逻辑）·
+<code>backend/tests/evalset/golden.yaml</code>（题库）·
+<code>backend/app/api/evaluation.py</code>（四个接口）</p>
+</div>
+
+</div>
+</body>
+</html>

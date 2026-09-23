@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>geoAgent · 不同用户输入下 RAG 引擎的走法</title>
+<style>
+  :root{--bg:#f6f8fb;--card:#fff;--ink:#1f2733;--muted:#6b7686;--line:#e3e8ef;}
+  *{box-sizing:border-box;}
+  body{margin:0;padding:28px 20px 60px;background:var(--bg);color:var(--ink);
+       font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:780px;margin:0 auto;}
+  h1{font-size:19px;font-weight:500;margin:0 0 6px;color:#26215C;}
+  .sub{font-size:13px;color:var(--muted);line-height:1.75;margin:0 0 20px;}
+  h2{font-size:15px;font-weight:500;margin:34px 0 10px;color:#185FA5;}
+  .fig{background:var(--card);border:1px solid var(--line);border-radius:12px;
+       padding:14px 12px;overflow-x:auto;}
+  table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);
+        border-radius:8px;overflow:hidden;font-size:13.5px;margin:12px 0;}
+  th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top;
+        line-height:1.65;}
+  th{background:#f1f5fa;font-weight:500;}
+  tr:last-child td{border-bottom:none;}
+  code{background:#eef2f7;color:#0d47a1;padding:1px 5px;border-radius:4px;font:12px/1.6 Consolas,monospace;}
+  .ok{color:#0F6E56;font-weight:500;}
+  .no{color:#A32D2D;font-weight:500;}
+  svg{display:block;margin:0 auto;}
+  footer{font-size:12.5px;color:var(--muted);line-height:1.8;margin-top:22px;}
+
+  svg text{font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;}
+  .t1{font-size:14px;font-weight:500;fill:#26215C;}
+  .t2{font-size:11px;fill:#5F5E5A;}
+  .t3{font-size:11.5px;fill:#2C2C2A;}
+  .t4{font-size:11.5px;font-weight:500;fill:#2C2C2A;}
+  .t5{font-size:11px;font-weight:500;fill:#2C2C2A;}
+  .t6{font-size:11px;fill:#5F5E5A;}
+  .t7{font-size:11.5px;font-weight:500;fill:#0C447C;}
+  rect.p{fill:#EEEDFE;stroke:#534AB7;stroke-width:.5;}
+  rect.b{fill:#E6F1FB;stroke:#185FA5;stroke-width:.5;}
+  rect.a{fill:#FAEEDA;stroke:#854F0B;stroke-width:.5;}
+  rect.r{fill:#FCEBEB;stroke:#A32D2D;stroke-width:.5;}
+  rect.c{fill:#E1F5EE;stroke:#0F6E56;stroke-width:.5;}
+  rect.g{fill:#F1EFE8;stroke:#D3D1C7;stroke-width:.5;stroke-dasharray:3 2;}
+  rect.pc{fill:#EEEDFE;stroke:#534AB7;stroke-width:.5;stroke-dasharray:3 2;}
+  rect.bc{fill:#E6F1FB;stroke:#185FA5;stroke-width:.5;stroke-dasharray:3 2;}
+  rect.ac{fill:#FAEEDA;stroke:#854F0B;stroke-width:.5;stroke-dasharray:3 2;}
+  line.ln{stroke:#888780;stroke-width:1.2;fill:none;}
+  line.lb{stroke:#E5E1D8;stroke-width:.5;}
+  line.cd{stroke:#B4B2A9;stroke-width:1;fill:none;stroke-dasharray:4 3;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>geoAgent · 不同用户输入下 RAG 引擎的走法</h1>
+  <p class="sub">8 个节点的骨架在所有场景里都一样，差别只在「哪些节点被跳过」。条件全部取自
+  <code>core/engine.py</code> 的 break 条件与 <code>core/nodes.py</code> 的短路判断。</p>
+
+  <h2>先纠正一版口径</h2>
+  <table>
+    <thead><tr><th>情况</th><th>原来的说法</th><th>代码实际</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>检索完全空</td>
+        <td>直接拒答，不调 LLM</td>
+        <td><span class="ok">基本对</span>，但要加前提：<b>联网也拿不到</b>才不调。先出环走联网，联网仍为空才进
+        <code>generate_stream</code> 的短路分支</td>
+      </tr>
+      <tr>
+        <td>有结果但判官不相关</td>
+        <td>进改写重试，最多 3 轮</td>
+        <td><span class="no">不完整</span>：判官未过后先剔弱块，<b>弱块全剔就直接出环、根本不改写</b>
+        （<code>engine.py:157-168</code>）。改写只发生在「弱块还有留存」时</td>
+      </tr>
+      <tr>
+        <td>带附件 / 图片</td>
+        <td>走附件，不联网</td>
+        <td><span class="no">两者不是一条路</span>：<b>附件</b>走 <code>if has_attachments: break</code> 跳过质检；
+        <b>图片</b>只是被转写成文字，之后照常走完整链，检索空照样联网</td>
+      </tr>
+      <tr>
+        <td>知识库确实空 + 无附件</td>
+        <td>才走 Tavily 联网兜底</td>
+        <td><span class="no">条件要改</span>：不是「知识库空」，而是「<b>本轮最终 hits 为空</b>」——
+        含「弱块被全剔」这条路径；且需 <code>web_search.enable=true</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>图 1 · 总览矩阵：8 条输入路径 × 8 个节点</h2>
+  <div class="fig">
+<svg viewBox="0 0 680 376" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>用户不同输入下引擎的节点执行矩阵</title>
+<desc>8 种输入情形乘以 8 个引擎节点，用颜色区分执行、按需、跳过与短路。</desc>
+<text class="t1" x="40" y="22">用户不同输入 → 引擎怎么走</text>
+<rect class="p" x="40" y="32" width="10" height="10" rx="2"/>
+<text class="t2" x="54" y="41">调 LLM</text>
+<rect class="b" x="106" y="32" width="10" height="10" rx="2"/>
+<text class="t2" x="120" y="41">检索 / 判定</text>
+<rect class="a" x="186" y="32" width="10" height="10" rx="2"/>
+<text class="t2" x="200" y="41">外部服务</text>
+<rect class="r" x="256" y="32" width="10" height="10" rx="2"/>
+<text class="t2" x="270" y="41">短路</text>
+<rect class="g" x="304" y="32" width="10" height="10" rx="2"/>
+<text class="t2" x="318" y="41">跳过</text>
+<rect class="bc" x="356" y="32" width="10" height="10" rx="2"/>
+<text class="t2" x="370" y="41">按需（虚线边）</text>
+<text class="t5" x="207" y="74" text-anchor="middle">转写</text>
+<text class="t5" x="263" y="74" text-anchor="middle">指代</text>
+<text class="t5" x="319" y="74" text-anchor="middle">检索</text>
+<text class="t5" x="375" y="74" text-anchor="middle">判官</text>
+<text class="t5" x="431" y="74" text-anchor="middle">改写</text>
+<text class="t5" x="487" y="74" text-anchor="middle">联网</text>
+<text class="t5" x="543" y="74" text-anchor="middle">生成</text>
+<text class="t5" x="599" y="74" text-anchor="middle">自评</text>
+<line class="lb" x1="40" y1="80" x2="624" y2="80"/>
+<text class="t4" x="40" y="100" dominant-baseline="central">库内能答</text>
+<text class="t6" x="40" y="114" dominant-baseline="central">→ 答案 + 引用来源</text>
+<rect class="g" x="182" y="92" width="50" height="22" rx="5"/>
+<rect class="g" x="238" y="92" width="50" height="22" rx="5"/>
+<rect class="b" x="294" y="92" width="50" height="22" rx="5"/>
+<rect class="b" x="350" y="92" width="50" height="22" rx="5"/>
+<rect class="g" x="406" y="92" width="50" height="22" rx="5"/>
+<rect class="g" x="462" y="92" width="50" height="22" rx="5"/>
+<rect class="p" x="518" y="92" width="50" height="22" rx="5"/>
+<rect class="p" x="574" y="92" width="50" height="22" rx="5"/>
+<text class="t4" x="40" y="134" dominant-baseline="central">多轮追问</text>
+<text class="t6" x="40" y="148" dominant-baseline="central">→ 答案 + 引用来源</text>
+<rect class="g" x="182" y="126" width="50" height="22" rx="5"/>
+<rect class="p" x="238" y="126" width="50" height="22" rx="5"/>
+<rect class="b" x="294" y="126" width="50" height="22" rx="5"/>
+<rect class="b" x="350" y="126" width="50" height="22" rx="5"/>
+<rect class="g" x="406" y="126" width="50" height="22" rx="5"/>
+<rect class="g" x="462" y="126" width="50" height="22" rx="5"/>
+<rect class="p" x="518" y="126" width="50" height="22" rx="5"/>
+<rect class="p" x="574" y="126" width="50" height="22" rx="5"/>
+<text class="t4" x="40" y="168" dominant-baseline="central">带图片提问</text>
+<text class="t6" x="40" y="182" dominant-baseline="central">→ 答案（用转写问法）</text>
+<rect class="p" x="182" y="160" width="50" height="22" rx="5"/>
+<rect class="pc" x="238" y="160" width="50" height="22" rx="5"/>
+<rect class="b" x="294" y="160" width="50" height="22" rx="5"/>
+<rect class="b" x="350" y="160" width="50" height="22" rx="5"/>
+<rect class="pc" x="406" y="160" width="50" height="22" rx="5"/>
+<rect class="ac" x="462" y="160" width="50" height="22" rx="5"/>
+<rect class="p" x="518" y="160" width="50" height="22" rx="5"/>
+<rect class="p" x="574" y="160" width="50" height="22" rx="5"/>
+<text class="t4" x="40" y="202" dominant-baseline="central">带附件</text>
+<text class="t6" x="40" y="216" dominant-baseline="central">→ 答案（附件当资料）</text>
+<rect class="g" x="182" y="194" width="50" height="22" rx="5"/>
+<rect class="pc" x="238" y="194" width="50" height="22" rx="5"/>
+<rect class="b" x="294" y="194" width="50" height="22" rx="5"/>
+<rect class="g" x="350" y="194" width="50" height="22" rx="5"/>
+<rect class="g" x="406" y="194" width="50" height="22" rx="5"/>
+<rect class="g" x="462" y="194" width="50" height="22" rx="5"/>
+<rect class="p" x="518" y="194" width="50" height="22" rx="5"/>
+<rect class="p" x="574" y="194" width="50" height="22" rx="5"/>
+<text class="t4" x="40" y="236" dominant-baseline="central">命中但覆盖不足</text>
+<text class="t6" x="40" y="250" dominant-baseline="central">→ 改写重试后回答</text>
+<rect class="g" x="182" y="228" width="50" height="22" rx="5"/>
+<rect class="pc" x="238" y="228" width="50" height="22" rx="5"/>
+<rect class="b" x="294" y="228" width="50" height="22" rx="5"/>
+<rect class="b" x="350" y="228" width="50" height="22" rx="5"/>
+<rect class="p" x="406" y="228" width="50" height="22" rx="5"/>
+<rect class="g" x="462" y="228" width="50" height="22" rx="5"/>
+<rect class="p" x="518" y="228" width="50" height="22" rx="5"/>
+<rect class="p" x="574" y="228" width="50" height="22" rx="5"/>
+<text class="t4" x="40" y="270" dominant-baseline="central">库外 · 联网开</text>
+<text class="t6" x="40" y="284" dominant-baseline="central">→ 答案 + 网络来源</text>
+<rect class="g" x="182" y="262" width="50" height="22" rx="5"/>
+<rect class="pc" x="238" y="262" width="50" height="22" rx="5"/>
+<rect class="b" x="294" y="262" width="50" height="22" rx="5"/>
+<rect class="b" x="350" y="262" width="50" height="22" rx="5"/>
+<rect class="g" x="406" y="262" width="50" height="22" rx="5"/>
+<rect class="a" x="462" y="262" width="50" height="22" rx="5"/>
+<rect class="p" x="518" y="262" width="50" height="22" rx="5"/>
+<rect class="p" x="574" y="262" width="50" height="22" rx="5"/>
+<text class="t4" x="40" y="304" dominant-baseline="central">库外 · 联网关</text>
+<text class="t6" x="40" y="318" dominant-baseline="central">→ 固定拒答（不调 LLM）</text>
+<rect class="g" x="182" y="296" width="50" height="22" rx="5"/>
+<rect class="pc" x="238" y="296" width="50" height="22" rx="5"/>
+<rect class="b" x="294" y="296" width="50" height="22" rx="5"/>
+<rect class="b" x="350" y="296" width="50" height="22" rx="5"/>
+<rect class="g" x="406" y="296" width="50" height="22" rx="5"/>
+<rect class="g" x="462" y="296" width="50" height="22" rx="5"/>
+<rect class="r" x="518" y="296" width="50" height="22" rx="5"/>
+<rect class="g" x="574" y="296" width="50" height="22" rx="5"/>
+<text class="t4" x="40" y="338" dominant-baseline="central">问题模糊</text>
+<text class="t6" x="40" y="352" dominant-baseline="central">→ clarify 反问结束</text>
+<rect class="g" x="182" y="330" width="50" height="22" rx="5"/>
+<rect class="pc" x="238" y="330" width="50" height="22" rx="5"/>
+<rect class="b" x="294" y="330" width="50" height="22" rx="5"/>
+<rect class="b" x="350" y="330" width="50" height="22" rx="5"/>
+<rect class="g" x="406" y="330" width="50" height="22" rx="5"/>
+<rect class="g" x="462" y="330" width="50" height="22" rx="5"/>
+<rect class="g" x="518" y="330" width="50" height="22" rx="5"/>
+<rect class="g" x="574" y="330" width="50" height="22" rx="5"/>
+</svg>
+  </div>
+
+  <h2>图 2 · 最容易混的一处：带图片 ≠ 带附件</h2>
+  <div class="fig">
+<svg viewBox="0 0 680 294" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>带图片与带附件的节点对比</title>
+<desc>带图片走完整链路，带附件跳过判官改写联网三个节点。</desc>
+<text class="t1" x="40" y="22">同一条骨架，两种走法</text>
+<text class="t6" x="40" y="42">差别不在前面几步，而在『判官 / 改写 / 联网』是否被跳过</text>
+<text class="t5" x="207" y="62" text-anchor="middle">转写</text>
+<text class="t5" x="263" y="62" text-anchor="middle">指代</text>
+<text class="t5" x="319" y="62" text-anchor="middle">检索</text>
+<text class="t5" x="375" y="62" text-anchor="middle">判官</text>
+<text class="t5" x="431" y="62" text-anchor="middle">改写</text>
+<text class="t5" x="487" y="62" text-anchor="middle">联网</text>
+<text class="t5" x="543" y="62" text-anchor="middle">生成</text>
+<text class="t5" x="599" y="62" text-anchor="middle">自评</text>
+<line class="lb" x1="40" y1="68" x2="624" y2="68"/>
+<text class="t4" x="40" y="90" dominant-baseline="central">带图片</text>
+<rect class="p" x="182" y="78" width="50" height="24" rx="5"/>
+<text class="t5" x="207" y="90" text-anchor="middle" dominant-baseline="central">走</text>
+<rect class="pc" x="238" y="78" width="50" height="24" rx="5"/>
+<text class="t5" x="263" y="90" text-anchor="middle" dominant-baseline="central">按需</text>
+<rect class="b" x="294" y="78" width="50" height="24" rx="5"/>
+<text class="t5" x="319" y="90" text-anchor="middle" dominant-baseline="central">走</text>
+<rect class="b" x="350" y="78" width="50" height="24" rx="5"/>
+<text class="t5" x="375" y="90" text-anchor="middle" dominant-baseline="central">走</text>
+<rect class="pc" x="406" y="78" width="50" height="24" rx="5"/>
+<text class="t5" x="431" y="90" text-anchor="middle" dominant-baseline="central">按需</text>
+<rect class="ac" x="462" y="78" width="50" height="24" rx="5"/>
+<text class="t5" x="487" y="90" text-anchor="middle" dominant-baseline="central">按需</text>
+<rect class="p" x="518" y="78" width="50" height="24" rx="5"/>
+<text class="t5" x="543" y="90" text-anchor="middle" dominant-baseline="central">走</text>
+<rect class="p" x="574" y="78" width="50" height="24" rx="5"/>
+<text class="t5" x="599" y="90" text-anchor="middle" dominant-baseline="central">走</text>
+<text class="t6" x="40" y="122">图片只是被 <tspan class="t7">vision</tspan> 转写成一句含图片描述的文字问题，之后完全走文本链。</text>
+<text class="t6" x="40" y="139">判官 / 改写 / 反问 / 联网一个都不豁免 —— 检索为空照样会去 Tavily。</text>
+<line class="lb" x1="40" y1="152" x2="624" y2="152"/>
+<text class="t4" x="40" y="170" dominant-baseline="central">带附件</text>
+<rect class="g" x="182" y="158" width="50" height="24" rx="5"/>
+<text class="t6" x="207" y="170" text-anchor="middle" dominant-baseline="central">跳</text>
+<rect class="pc" x="238" y="158" width="50" height="24" rx="5"/>
+<text class="t5" x="263" y="170" text-anchor="middle" dominant-baseline="central">按需</text>
+<rect class="b" x="294" y="158" width="50" height="24" rx="5"/>
+<text class="t5" x="319" y="170" text-anchor="middle" dominant-baseline="central">走</text>
+<rect class="g" x="350" y="158" width="50" height="24" rx="5"/>
+<text class="t6" x="375" y="170" text-anchor="middle" dominant-baseline="central">跳</text>
+<rect class="g" x="406" y="158" width="50" height="24" rx="5"/>
+<text class="t6" x="431" y="170" text-anchor="middle" dominant-baseline="central">跳</text>
+<rect class="g" x="462" y="158" width="50" height="24" rx="5"/>
+<text class="t6" x="487" y="170" text-anchor="middle" dominant-baseline="central">跳</text>
+<rect class="p" x="518" y="158" width="50" height="24" rx="5"/>
+<text class="t5" x="543" y="170" text-anchor="middle" dominant-baseline="central">走</text>
+<rect class="p" x="574" y="158" width="50" height="24" rx="5"/>
+<text class="t5" x="599" y="170" text-anchor="middle" dominant-baseline="central">走</text>
+<text class="t6" x="40" y="202">附件让引擎在检索之后直接 break：判官 / 改写 / 反问整个跳过。</text>
+<text class="t6" x="40" y="219">且联网条件里带 not has_attachments，所以带附件这一轮永远不会联网。</text>
+<line class="lb" x1="40" y1="234" x2="624" y2="234"/>
+<text class="t3" x="40" y="252">一句话：图片是「把输入换成文字」—— 走完整条链；附件是「把资料换成用户给的」—— 抄近道。</text>
+<text class="t6" x="40" y="272">代码位置：engine.py:108（附件 break）· engine.py:200（联网排除附件）· nodes.py:76（vision 调用）</text>
+</svg>
+  </div>
+
+  <h2>图 3 · 库里真的没有答案：联网开 vs 联网关</h2>
+  <div class="fig">
+<svg viewBox="0 0 680 336" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>库外问题在联网开与关时的两种走法</title>
+<desc>前四步完全相同，分岔发生在出环之后的联网判断。</desc>
+<defs>
+  <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+</defs>
+<text class="t1" x="40" y="22">库里没有答案时：联网开 vs 联网关</text>
+<text class="t6" x="40" y="42">前四步完全一样，分岔发生在「出环之后」那一句判断</text>
+<rect class="b" x="40" y="62" width="150" height="48" rx="8"/>
+<text class="t4" x="115" y="84" text-anchor="middle" dominant-baseline="central">检索 retrieve</text>
+<text class="t6" x="115" y="100" text-anchor="middle" dominant-baseline="central">召回满 8 条，分数全低</text>
+<line class="ln" x1="192" y1="86" x2="198" y2="86" marker-end="url(#ar)"/>
+<rect class="b" x="200" y="62" width="150" height="48" rx="8"/>
+<text class="t4" x="275" y="84" text-anchor="middle" dominant-baseline="central">判官 judge</text>
+<text class="t6" x="275" y="100" text-anchor="middle" dominant-baseline="central">relevant / coverage 都低</text>
+<line class="ln" x1="352" y1="86" x2="358" y2="86" marker-end="url(#ar)"/>
+<rect class="r" x="360" y="62" width="130" height="48" rx="8"/>
+<text class="t4" x="425" y="84" text-anchor="middle" dominant-baseline="central">弱块全剔</text>
+<text class="t6" x="425" y="100" text-anchor="middle" dominant-baseline="central">kept 为空</text>
+<line class="ln" x1="492" y1="86" x2="498" y2="86" marker-end="url(#ar)"/>
+<rect class="a" x="500" y="62" width="140" height="48" rx="8"/>
+<text class="t4" x="570" y="84" text-anchor="middle" dominant-baseline="central">提前出环</text>
+<text class="t6" x="570" y="100" text-anchor="middle" dominant-baseline="central">不再改写</text>
+<line class="cd" x1="570" y1="110" x2="570" y2="126"/>
+<line class="cd" x1="245" y1="126" x2="570" y2="126"/>
+<line class="cd" x1="245" y1="126" x2="245" y2="138" marker-end="url(#ar)"/>
+<line class="cd" x1="570" y1="126" x2="570" y2="138" marker-end="url(#ar)"/>
+<text class="t6" x="40" y="132" dominant-baseline="central">分岔：web_search.enable</text>
+<text class="t4" x="40" y="176" dominant-baseline="central">联网开</text>
+<rect class="a" x="150" y="148" width="140" height="48" rx="8"/>
+<text class="t4" x="220" y="170" text-anchor="middle" dominant-baseline="central">Tavily 联网</text>
+<text class="t6" x="220" y="186" text-anchor="middle" dominant-baseline="central">max_results = 5</text>
+<line class="ln" x1="292" y1="172" x2="298" y2="172" marker-end="url(#ar)"/>
+<rect class="p" x="310" y="148" width="140" height="48" rx="8"/>
+<text class="t4" x="380" y="170" text-anchor="middle" dominant-baseline="central">生成 generate</text>
+<text class="t6" x="380" y="186" text-anchor="middle" dominant-baseline="central">资料标「（网络）」</text>
+<line class="ln" x1="452" y1="172" x2="458" y2="172" marker-end="url(#ar)"/>
+<rect class="c" x="470" y="148" width="170" height="48" rx="8"/>
+<text class="t4" x="555" y="170" text-anchor="middle" dominant-baseline="central">出口：答案 + 网络来源</text>
+<text class="t6" x="555" y="186" text-anchor="middle" dominant-baseline="central">开头声明「来自网络搜索」</text>
+<text class="t4" x="40" y="240" dominant-baseline="central">联网关</text>
+<rect class="g" x="150" y="212" width="140" height="48" rx="8"/>
+<text class="t4" x="220" y="234" text-anchor="middle" dominant-baseline="central">联网跳过</text>
+<text class="t6" x="220" y="250" text-anchor="middle" dominant-baseline="central">enable=false 或无结果</text>
+<line class="ln" x1="292" y1="236" x2="298" y2="236" marker-end="url(#ar)"/>
+<rect class="r" x="310" y="212" width="140" height="48" rx="8"/>
+<text class="t4" x="380" y="234" text-anchor="middle" dominant-baseline="central">生成短路</text>
+<text class="t6" x="380" y="250" text-anchor="middle" dominant-baseline="central">不调 LLM，直接 yield</text>
+<line class="ln" x1="452" y1="236" x2="458" y2="236" marker-end="url(#ar)"/>
+<rect class="c" x="470" y="212" width="170" height="48" rx="8"/>
+<text class="t4" x="555" y="234" text-anchor="middle" dominant-baseline="central">出口：固定拒答文案</text>
+<text class="t6" x="555" y="250" text-anchor="middle" dominant-baseline="central">自评也跳过（无断言可核查）</text>
+<line class="lb" x1="40" y1="278" x2="624" y2="278"/>
+<text class="t3" x="40" y="296">实测：离线评测不接联网 → 5 道库外题全走下行，平均 1.3 s（库内题 12~48 s），refusal_accuracy = 1.0</text>
+<text class="t6" x="40" y="314">在线问答走上行：Tavily 有结果就答，无结果自动落回下行 —— 同一条代码，两种出口。</text>
+</svg>
+  </div>
+
+  <h2>图 4 · 判官没过之后：改写重试，还是提前出环？</h2>
+  <div class="fig">
+<svg viewBox="0 0 680 356" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>判官未过后的两条分岔</title>
+<desc>弱块有留存则改写重试，弱块全剔则提前出环。</desc>
+<defs>
+  <marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+</defs>
+<text class="t1" x="40" y="22">判官没过之后：改写重试 vs 提前出环</text>
+<text class="t6" x="40" y="42">分岔只看一件事 —— 弱块剔除之后还剩不剩</text>
+<rect class="b" x="250" y="58" width="180" height="44" rx="8"/>
+<text class="t4" x="340" y="72" text-anchor="middle" dominant-baseline="central">判官 judged 未过</text>
+<text class="t6" x="340" y="88" text-anchor="middle" dominant-baseline="central">relevant 或 coverage 不达标</text>
+<line class="cd" x1="340" y1="102" x2="340" y2="120"/>
+<line class="cd" x1="185" y1="120" x2="495" y2="120"/>
+<line class="cd" x1="185" y1="120" x2="185" y2="130" marker-end="url(#ar2)"/>
+<line class="cd" x1="495" y1="120" x2="495" y2="130" marker-end="url(#ar2)"/>
+<rect class="b" x="40" y="132" width="290" height="42" rx="8"/>
+<text class="t4" x="185" y="146" text-anchor="middle" dominant-baseline="central">弱块剔完仍有留存</text>
+<text class="t6" x="185" y="162" text-anchor="middle" dominant-baseline="central">kept 非空 → 值得再试一次</text>
+<rect class="r" x="350" y="132" width="290" height="42" rx="8"/>
+<text class="t4" x="495" y="146" text-anchor="middle" dominant-baseline="central">弱块全剔</text>
+<text class="t6" x="495" y="162" text-anchor="middle" dominant-baseline="central">kept 为空 → hits 直接置空</text>
+<line class="ln" x1="185" y1="174" x2="185" y2="184" marker-end="url(#ar2)"/>
+<line class="ln" x1="495" y1="174" x2="495" y2="184" marker-end="url(#ar2)"/>
+<rect class="b" x="40" y="186" width="290" height="42" rx="8"/>
+<text class="t4" x="185" y="200" text-anchor="middle" dominant-baseline="central">记「失败病历」</text>
+<text class="t6" x="185" y="216" text-anchor="middle" dominant-baseline="central">写明差在哪 —— 防下一轮原地复述</text>
+<rect class="b" x="350" y="186" width="290" height="42" rx="8"/>
+<text class="t4" x="495" y="200" text-anchor="middle" dominant-baseline="central">丢掉全部 hits</text>
+<text class="t6" x="495" y="216" text-anchor="middle" dominant-baseline="central">不让生成误以为「有资料」而硬答</text>
+<line class="ln" x1="185" y1="228" x2="185" y2="238" marker-end="url(#ar2)"/>
+<line class="ln" x1="495" y1="228" x2="495" y2="238" marker-end="url(#ar2)"/>
+<rect class="p" x="40" y="240" width="290" height="42" rx="8"/>
+<text class="t4" x="185" y="254" text-anchor="middle" dominant-baseline="central">rewrite 换角度 → 回检索</text>
+<text class="t6" x="185" y="270" text-anchor="middle" dominant-baseline="central">最多 3 轮，temperature 0.8 防复述</text>
+<rect class="a" x="350" y="240" width="290" height="42" rx="8"/>
+<text class="t4" x="495" y="254" text-anchor="middle" dominant-baseline="central">提前出环 → 走联网 / 拒答</text>
+<text class="t6" x="495" y="270" text-anchor="middle" dominant-baseline="central">省掉最多 3 轮 judge + rewrite</text>
+<line class="lb" x1="40" y1="298" x2="624" y2="298"/>
+<text class="t3" x="40" y="316">为什么要提前出环：BM25 通道没有绝对下限（它把最高分归一化成 1.0，永远「有结果」），</text>
+<text class="t3" x="40" y="334">库外题也照样召回满 8 条垃圾 → 「空检索短路」永不触发 → 会白跑 3 轮（实测 11 个思考步骤、十几秒）。</text>
+</svg>
+  </div>
+
+  <h2>图 5 · 问题太模糊：只反问一次</h2>
+  <div class="fig">
+<svg viewBox="0 0 680 268" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>模糊问题的反问路径</title>
+<desc>模糊问题只反问一次，下一轮不再反问，带部分资料尽力回答。</desc>
+<defs>
+  <marker id="ar3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+</defs>
+<text class="t1" x="40" y="22">问题太模糊：只反问一次</text>
+<text class="t6" x="40" y="42">防死循环的关键不是「问得多」，而是「只问一次」</text>
+<rect class="b" x="40" y="62" width="190" height="46" rx="8"/>
+<text class="t4" x="135" y="78" text-anchor="middle" dominant-baseline="central">判官判 vague = true</text>
+<text class="t6" x="135" y="94" text-anchor="middle" dominant-baseline="central">仅当意图完全无法锚定</text>
+<line class="ln" x1="232" y1="85" x2="248" y2="85" marker-end="url(#ar3)"/>
+<rect class="b" x="250" y="62" width="200" height="46" rx="8"/>
+<text class="t4" x="350" y="78" text-anchor="middle" dominant-baseline="central">last_clarified = false ?</text>
+<text class="t6" x="350" y="94" text-anchor="middle" dominant-baseline="central">且 clarify 配置为 true</text>
+<line class="cd" x1="350" y1="108" x2="350" y2="126"/>
+<line class="cd" x1="180" y1="126" x2="490" y2="126"/>
+<line class="cd" x1="180" y1="126" x2="180" y2="138" marker-end="url(#ar3)"/>
+<line class="cd" x1="490" y1="126" x2="490" y2="138" marker-end="url(#ar3)"/>
+<rect class="c" x="40" y="140" width="280" height="52" rx="8"/>
+<text class="t4" x="180" y="158" text-anchor="middle" dominant-baseline="central">是 → clarify 反问</text>
+<text class="t6" x="180" y="176" text-anchor="middle" dominant-baseline="central">附最接近的 2 条线索，不空手问</text>
+<rect class="p" x="340" y="140" width="300" height="52" rx="8"/>
+<text class="t4" x="490" y="158" text-anchor="middle" dominant-baseline="central">否 → 不再反问</text>
+<text class="t6" x="490" y="176" text-anchor="middle" dominant-baseline="central">break 出环，带现有资料走「部分覆盖」</text>
+<line class="lb" x1="40" y1="210" x2="624" y2="210"/>
+<text class="t3" x="40" y="228">两个出口都是「本轮结束」：反问走 return（等用户补充），不反问走 break（尽力答），都不会原地打转。</text>
+<text class="t6" x="40" y="248">代码位置：engine.py:121-133　提示词里也明确写了「不要用反问逃避部分覆盖的回答」（config.yaml judge 段）。</text>
+</svg>
+  </div>
+
+  <footer>
+    条件取自 <code>core/engine.py</code>（评审→改写环、空检索短路、联网兜底）与
+    <code>core/nodes.py</code>（generate_stream 短路、selfcheck 跳过拒答）。
+    实测量取自 20 题全量评测（389 s）。
+  </footer>
+</div>
+</body>
+</html>
