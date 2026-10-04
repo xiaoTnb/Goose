@@ -19,7 +19,7 @@ import re
 from typing import Iterator, Optional, TypedDict
 
 from app.core import retrievers
-from app.core.llm import call_llm, call_vl, stream_llm
+from app.core.llm import call_llm, call_video_vl, call_vl, stream_llm
 from app.core.model_config import resolve_model
 from app.domains.config import load_domain
 
@@ -34,6 +34,7 @@ class EngineState(TypedDict, total=False):
     history: Optional[list]     # 最近 5 轮 [{"q":..,"a":..}]
     domain: str                 # 决定查哪个 collection、读哪套 config
     images: Optional[list]      # 用户图片（data URL / 公网 URL），VL 转写用
+    videos: Optional[list]      # 用户视频（百炼可访问的公网 URL），VL 转写用
     attachments: Optional[list] # 用户当轮附件 [{"filename","text"}]，不入库只进上下文
     # —— 各节点中途添货 ——
     active_query: str           # 当轮用哪个问题检索（初始=query，改写后替换）
@@ -58,7 +59,8 @@ def vision_transcribe(state: dict) -> dict:
     无图不动；模型与提示词从 config 的 vision 段读。
     """
     images = state.get("images") or []
-    if not images:
+    videos = state.get("videos") or []
+    if not images and not videos:
         return {}
 
     cfg = load_domain(state["domain"])
@@ -73,11 +75,13 @@ def vision_transcribe(state: dict) -> dict:
         "注意：输出必须先具体描述图片里看到的内容，再接上用户想问的事；"
         "禁止只复述用户的话或只输出提问。"
     )
-    transcribed = call_vl(
-        vl_text,
-        images,
-        model=resolve_model(state["domain"], "vision"),
-    ).strip()
+    model = resolve_model(state["domain"], "vision")
+    descriptions: list[str] = []
+    if images:
+        descriptions.append(call_vl(vl_text, images, model=model).strip())
+    for video in videos:
+        descriptions.append(call_video_vl(vl_text, video, model=model).strip())
+    transcribed = "\n".join(item for item in descriptions if item).strip()
 
     return {
         "active_query": transcribed or state["query"],
@@ -91,6 +95,11 @@ def contextualize(state: dict) -> dict:
     query 原话不动（judge 仍锚定它）；只改 active_query。
     无历史 / 配置关闭时直接跳过，不花 LLM 调用。
     """
+    # 看图节点已经把可见症状与用户意图组成自包含检索词；若再按原始文字
+    # 做多轮补全，会丢掉“瘫卧/眼睑/分泌物”等关键信号，导致召回跑偏。
+    if state.get("vision_used"):
+        return {}
+
     cfg = load_domain(state["domain"])
     if not cfg.get("retrieve", {}).get("contextualize", True):
         return {}

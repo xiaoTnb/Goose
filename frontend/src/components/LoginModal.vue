@@ -284,8 +284,8 @@ const submitPassword = async () => {
   position: relative;
   padding: 34px 28px;
   overflow: hidden;
-  color: #e7f4f0;
-  background: linear-gradient(155deg, #0c3b36 0%, #0f766e 52%, #14b8a6 100%);
+  color: var(--nav-ink);
+  background: var(--nav);
 }
 
 .orb {
@@ -299,20 +299,20 @@ const submitPassword = async () => {
 .o1 {
   width: 150px; height: 150px;
   top: -40px; right: -46px;
-  background: radial-gradient(circle at 30% 30%, rgba(94, 234, 212, .95), transparent 68%);
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, .22), transparent 68%);
 }
 
 .o2 {
   width: 110px; height: 110px;
   bottom: 34px; left: -34px;
-  background: radial-gradient(circle at 40% 40%, rgba(45, 212, 191, .8), transparent 70%);
+  background: radial-gradient(circle at 40% 40%, rgba(255, 255, 255, .16), transparent 70%);
   animation-delay: -3s;
 }
 
 .o3 {
   width: 70px; height: 70px;
   bottom: -18px; right: 28px;
-  background: radial-gradient(circle at 50% 50%, rgba(153, 246, 228, .8), transparent 70%);
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .14), transparent 70%);
   animation-delay: -6s;
 }
 
@@ -376,7 +376,7 @@ const submitPassword = async () => {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: rgba(153, 246, 228, .9);
+  background: rgba(255, 255, 255, .75);
 }
 
 /* ---- 右：表单侧 ---- */
@@ -484,13 +484,13 @@ const submitPassword = async () => {
   padding: 12px 0;
   border: 0;
   border-radius: 11px;
-  background: linear-gradient(135deg, var(--accent-2), #14b8a6);
+  background: var(--accent-2);
   color: var(--on-accent);
   font-size: .92rem;
   font-weight: 600;
   cursor: pointer;
   transition: transform .16s, box-shadow .16s, filter .16s;
-  box-shadow: 0 8px 20px -10px rgba(29, 155, 115, .8);
+  box-shadow: 0 8px 20px -12px rgba(24, 65, 56, .65);
 }
 
 .cta:hover:not(:disabled) {

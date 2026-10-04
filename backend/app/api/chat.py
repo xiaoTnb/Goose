@@ -14,14 +14,17 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 from pathlib import Path
 from typing import AsyncIterator, Optional
+from urllib.parse import quote
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
+from dotenv import load_dotenv
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -49,6 +52,9 @@ _HISTORY_TURNS = 5                      # 每次提问带几轮历史
 _MAX_IMAGES = 4                         # 单轮图片上限（与前端一致）
 _MAX_IMAGE_BYTES = 5 * 1024 * 1024      # 单张图片 5MB
 _MAX_ATTACHMENTS = 5                    # 单轮附件上限
+_MAX_VIDEOS = 1
+_MAX_VIDEO_BYTES = 200 * 1024 * 1024
+_ALLOWED_VIDEO_SUFFIX = {".mp4", ".webm", ".mov", ".m4v"}
 
 
 class Attachment(BaseModel):
@@ -57,11 +63,17 @@ class Attachment(BaseModel):
     url: str = Field("", description="附件落盘 URL（/uploads/xxx，历史回看/落库用）")
 
 
+class VideoAttachment(BaseModel):
+    filename: str = Field("", description="视频文件名")
+    url: str = Field("", description="视频落盘 URL")
+
+
 class ChatRequest(BaseModel):
     message: str = Field("", description="用户提问内容（纯图片提问可为空）")
     session_id: str = Field("demo-session", description="会话 ID")
     domain: str = Field("goose", description="领域名，goose / student")
     images: list[str] = Field(default_factory=list, description="图片 data URL / 公网 URL 列表")
+    videos: list[VideoAttachment] = Field(default_factory=list, description="当轮视频")
     attachments: list[Attachment] = Field(default_factory=list, description="当轮附件")
 
     @field_validator("images")
@@ -72,6 +84,13 @@ class ChatRequest(BaseModel):
         for u in v:
             if u.startswith("data:") and len(u) * 3 / 4 > _MAX_IMAGE_BYTES:
                 raise ValueError(f"单张图片超过 {_MAX_IMAGE_BYTES // (1024 * 1024)}MB 上限")
+        return v
+
+    @field_validator("videos")
+    @classmethod
+    def _check_videos(cls, v: list["VideoAttachment"]) -> list["VideoAttachment"]:
+        if len(v) > _MAX_VIDEOS:
+            raise ValueError("一次最多上传 1 个视频")
         return v
 
     @field_validator("attachments")
@@ -110,12 +129,15 @@ def _save_message(db: Session, session_id: str, role: str, content: str,
     return msg
 
 
-def _tag_content(message: str, images: list | None, attachments: list | None) -> str:
+def _tag_content(message: str, images: list | None, videos: list | None,
+                 attachments: list | None) -> str:
     """user 消息落库时拼多模态标记前缀：图片/附件本体不存库（太重），
     但历史回看得知道这一轮带过什么。"""
     tags: list[str] = []
     if images:
         tags.append(f"[图片×{len(images)}]")
+    if videos:
+        tags.append(f"[视频×{len(videos)}]")
     if attachments:
         names = "、".join(a.get("filename", "?") for a in attachments)
         tags.append(f"[附件：{names}]")
@@ -167,7 +189,7 @@ def _step(steps: list, label: str, detail: str, replace_last: bool = False) -> N
 
 
 def _persist_assets(db: Session, message_id: int, images: list[str] | None,
-                    attachments: list[dict] | None) -> None:
+                    videos: list[dict] | None, attachments: list[dict] | None) -> None:
     """多模态输入持久化：图片 dataUrl 解码存盘、附件记录 URL，关联到 user 消息。
 
     图片 base64 不进数据库（太重），文件落 backend/uploads/chat/，
@@ -191,6 +213,10 @@ def _persist_assets(db: Session, message_id: int, images: list[str] | None,
     for a in attachments or []:
         assets.append(ChatAsset(message_id=message_id, kind="file",
                                 filename=a.get("filename", ""), url=_upload_path(a.get("url") or "")))
+    for video in videos or []:
+        assets.append(ChatAsset(message_id=message_id, kind="video",
+                                filename=video.get("filename", ""),
+                                url=_upload_path(video.get("url") or "")))
     if assets:
         db.add_all(assets)
         db.commit()
@@ -209,6 +235,27 @@ def _image_to_data_url(u: str) -> str:
     ext = {"jpg": "jpeg"}.get(ext, ext) or "jpeg"
     b64 = base64.b64encode(path.read_bytes()).decode()
     return f"data:image/{ext};base64,{b64}"
+
+
+def _video_public_url(url: str) -> str:
+    path = _upload_path(url)
+    if path.startswith(("https://", "http://")):
+        return path
+    public_base_url = _video_public_base_url()
+    if not public_base_url:
+        raise RuntimeError("视频分析未配置 VIDEO_PUBLIC_BASE_URL（需 OSS/CDN 等公网地址）")
+    if not path.startswith("/uploads/chat/"):
+        raise RuntimeError("视频分析仅支持本次聊天上传的视频")
+    signed_path = signed.sign_url(path)
+    path_part, separator, query = signed_path.partition("?")
+    # 上传文件名允许中文；URL 出站前必须编码路径，否则 urllib/百炼会把它
+    # 判为无效地址，进而报“Failed to download multimodal content”。签名查询串不编码。
+    return f"{public_base_url}{quote(path_part, safe='/')}{separator}{query}"
+
+
+def _video_public_base_url() -> str:
+    load_dotenv(Path(__file__).resolve().parents[3] / ".env")
+    return os.getenv("VIDEO_PUBLIC_BASE_URL", "").strip().rstrip("/")
 
 
 def _session_owner_id(db: Session, session_id: str) -> int | None | str:
@@ -247,6 +294,7 @@ def _check_session_access(db: Session, session_id: str, user: User | None) -> No
 
 async def _bridge(domain: str, message: str, session_id: str, db: Session,
                   images: list[str] | None = None,
+                  videos: list[dict] | None = None,
                   attachments: list[dict] | None = None,
                   request: "Request | None" = None,
                   user_id: int | None = None) -> AsyncIterator[str]:
@@ -258,10 +306,11 @@ async def _bridge(domain: str, message: str, session_id: str, db: Session,
     - clarify（反问）同样落库（msg_type=clarify），多轮上下文不断链
     """
     user_msg = _save_message(db, session_id, "user",
-                             _tag_content(message, images, attachments), domain=domain,
+                             _tag_content(message, images, videos, attachments), domain=domain,
                              user_id=user_id)
-    _persist_assets(db, user_msg.id, images, attachments)      # 图片/附件落盘并关联消息
+    _persist_assets(db, user_msg.id, images, videos, attachments)
     images = [_image_to_data_url(u) for u in (images or [])]   # 历史图片 URL → base64 喂 VL
+    video_urls = [_video_public_url(video.get("url") or "") for video in (videos or [])]
     history = _recent_history(db, session_id, before_id=user_msg.id)
     last_clarified = _last_was_clarify(db, session_id, before_id=user_msg.id)
     # 附件取 text；只有 url（历史消息"重新生成"重建的 payload）时从落盘文件重新解析
@@ -282,7 +331,7 @@ async def _bridge(domain: str, message: str, session_id: str, db: Session,
     steps: list[dict] = []
     last_steps_sig: tuple | None = None      # 思考步骤下发去重（见循环尾部）
     async for ev in ask_stream(domain, message, session_id,
-                               history=history, images=images, attachments=attachments,
+                               history=history, images=images, videos=video_urls, attachments=attachments,
                                last_clarified=last_clarified):
         # 用户已关页面/断开：停止消费事件，引擎后续节点（改写/生成）不再发起，省 token
         if request is not None and await request.is_disconnected():
@@ -392,12 +441,13 @@ async def chat_stream_post(payload: ChatRequest, request: Request,
                            user: User = Depends(get_current_user)):
     """POST 版本（主力通道）：fetch + ReadableStream 消费，支持图片与附件。
     需登录才能问；消息/会话归属当前登录者（会话隔离）。"""
-    if not payload.message and not payload.images and not payload.attachments:
+    if not payload.message and not payload.images and not payload.videos and not payload.attachments:
         raise HTTPException(status_code=422,
-                            detail="message / images / attachments 至少要有一个")
+                            detail="message / images / videos / attachments 至少要有一个")
     return StreamingResponse(
         _bridge(payload.domain, payload.message, payload.session_id, db,
                 images=payload.images,
+                videos=[video.model_dump() for video in payload.videos],
                 attachments=[a.model_dump() for a in payload.attachments],
                 request=request, user_id=user.id),
         media_type="text/event-stream",
@@ -446,6 +496,8 @@ async def chat_history(
             own = assets_by_msg.get(row.id) or []
             # 出站即签名：/uploads 已带验签门禁，裸路径拿不到图（防枚举）
             item["images"] = [signed.sign_url(a.url) for a in own if a.kind == "image"]
+            item["videos"] = [{"filename": a.filename or "视频", "url": signed.sign_url(a.url)}
+                              for a in own if a.kind == "video"]
             item["files"] = [{"filename": a.filename, "url": signed.sign_url(a.url)}
                              for a in own if a.kind == "file"]
         else:
@@ -537,4 +589,36 @@ async def upload_attachment(file: UploadFile = File(...),
         "truncated": len(text) > _MAX_ATTACHMENT_CHARS,
         "text": text[:_MAX_ATTACHMENT_CHARS],
         "url": f"/uploads/{safe_name}",   # 落盘文件的可访问 URL（前端回传 → 落 chat_assets）
+    }
+
+
+@router.post("/videos")
+async def upload_video(file: UploadFile = File(...),
+                       user: User = Depends(get_current_user)):
+    if not _video_public_base_url():
+        raise HTTPException(status_code=409,
+                            detail="视频功能未配置 VIDEO_PUBLIC_BASE_URL（需 OSS/CDN 等公网地址）")
+
+    original = Path(file.filename or "video")
+    if original.suffix.lower() not in _ALLOWED_VIDEO_SUFFIX:
+        raise HTTPException(status_code=415, detail="只支持 mp4 / webm / mov / m4v 视频")
+
+    _CHAT_ASSET_DIR.mkdir(parents=True, exist_ok=True)
+    safe_name = f"{uuid4().hex[:8]}-{original.name}"
+    saved = _CHAT_ASSET_DIR / safe_name
+    written = 0
+    try:
+        with saved.open("wb") as target:
+            while chunk := await file.read(1024 * 1024):
+                written += len(chunk)
+                if written > _MAX_VIDEO_BYTES:
+                    raise HTTPException(status_code=413, detail="视频超过 200MB 上限")
+                target.write(chunk)
+    except Exception:
+        saved.unlink(missing_ok=True)
+        raise
+
+    return {
+        "filename": original.name,
+        "url": signed.sign_url(f"/uploads/chat/{safe_name}"),
     }

@@ -33,5 +33,16 @@ Thumbs.db
 test_llm.html
 verify_changes.html
 
+# ===== 本地开发工具与运行日志 =====
+tools/cloudflared.exe
+*.out.log
+*.err.log
+
 # ===== 本地上传的知识库原文（uuid 前缀，运行时产物，不入库） =====
 backend/app/domains/*/knowledge/*.docx
+backend/app/domains/*/knowledge/*.pdf
+
+# ===== 本地文档处理产物 / 嵌套仓库 =====
+doc_work/
+geoAgent/
+.uv-cache/

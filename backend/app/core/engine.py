@@ -58,6 +58,7 @@ async def ask_stream(
     session_id: str,
     history: Optional[list] = None,
     images: Optional[list] = None,
+    videos: Optional[list] = None,
     attachments: Optional[list] = None,
     last_clarified: bool = False,
 ) -> AsyncIterator[dict]:
@@ -65,6 +66,7 @@ async def ask_stream(
 
     history       : 最近几轮 [{"q":..,"a":..}]，做指代消解 + 生成上下文
     images        : 用户图片（data URL/公网 URL），VL 转写后走文本管线
+    videos        : 用户视频（百炼可访问的公网 URL），VL 转写后走文本管线
     attachments   : 当轮附件 [{"filename","text"}]，不入库只拼进生成上下文
     last_clarified: 上一轮是否刚反问过（是 → 本轮再模糊也不反问，尽力回答，防死循环）
     """
@@ -80,6 +82,7 @@ async def ask_stream(
         "active_query": query,
         "attempts": 0,
         "images": images or [],
+        "videos": videos or [],
         "attachments": attachments or [],
         "last_clarified": last_clarified,
     }
@@ -89,9 +92,10 @@ async def ask_stream(
         # ============ 前置：多模态转写 + 多轮指代消解（按需触发） ============
         # 这两个节点各含一次模型调用（VL / flash），耗时以秒计。以前它们不发任何事件，
         # 前端那几秒只能挂着预置的"正在检索知识库"——面板与真实节点对不上的主因之一。
-        if state["images"]:
-            yield {"type": "stage", "name": "vision", "label": "看图",
-                   "detail": "正在识别图片内容"}
+        if state["images"] or state["videos"]:
+            label = "看视频" if state["videos"] else "看图"
+            detail = "正在识别视频画面和声音" if state["videos"] else "正在识别图片内容"
+            yield {"type": "stage", "name": "vision", "label": label, "detail": detail}
         state.update(nodes.vision_transcribe(state))    # 有图才走，一次 VL 调用
         if state["history"] and cfg.get("retrieve", {}).get("contextualize", True):
             yield {"type": "stage", "name": "contextualize", "label": "理解",

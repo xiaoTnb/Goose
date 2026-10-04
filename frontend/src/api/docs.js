@@ -20,6 +20,7 @@ export const withdrawDoc = (id) => post(`/api/documents/${id}/withdraw`)
 // ---- 审核 / 入库 / 检索开关 ----
 export const reviewDoc = (id, status) => put(`/api/documents/${id}/status`, { status })
 export const ingestDoc = (id) => post(`/api/documents/${id}/ingest`)
+export const ingestCachedDoc = (id) => post(`/api/documents/${id}/ingest-cached`)
 export const fetchIngestStage = (id) => get(`/api/documents/${id}/ingest-stage`)
 export const setDocSearchable = (id, searchable) =>
   put(`/api/documents/${id}/searchable`, { searchable })

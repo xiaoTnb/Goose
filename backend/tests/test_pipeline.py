@@ -22,6 +22,12 @@ def fake_embed(monkeypatch):
 
 
 @pytest.fixture
+def isolated_vector_store(tmp_path, monkeypatch):
+    """测试必须使用临时 Chroma 目录，绝不能清理开发者的真实知识库。"""
+    monkeypatch.setattr(pl, "_VECTOR_DIR", tmp_path / "chroma")
+
+
+@pytest.fixture
 def sample_md(tmp_path):
     p = tmp_path / "sample.md"
     p.write_text("# 分类一\n\n这是第一类内容。\n\n# 分类二\n\n这是第二类内容。\n", encoding="utf-8")
@@ -29,7 +35,7 @@ def sample_md(tmp_path):
 
 
 @pytest.fixture
-def clean_goose_kb():
+def clean_goose_kb(isolated_vector_store):
     """每个用例前后清空 goose_kb，保证互不污染。"""
     client = pl._client()
     try:

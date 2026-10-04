@@ -1,5 +1,5 @@
 <template>
-  <div class="users-view">
+  <div class="workspace-view users-view">
     <PageHeader
       title="用户管理"
       sub="禁用会立即生效：该账号无法登录，已发出的登录票也会一并失效。"
@@ -162,17 +162,6 @@ onMounted(load)
 
 <style scoped>
 /* 页头/按钮/徽章样式在 PageHeader.vue / StatusPill.vue / styles/admin.css */
-.users-view {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-  height: 100%;
-  padding: 26px 34px 40px;
-  box-sizing: border-box;
-  overflow-y: auto;
-  background: var(--bg);
-}
-
 /* ---- 概览 ---- */
 .stat-strip {
   display: grid;

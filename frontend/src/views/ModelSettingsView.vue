@@ -1,5 +1,5 @@
 <template>
-  <div class="models-view">
+  <div class="workspace-view models-view">
     <PageHeader
       title="模型设置"
       sub="切换各节点使用的模型。保存会先做连通性测试，通过后才落库，下一次提问即生效。"
@@ -575,17 +575,6 @@ onMounted(load)
   font-size: .74rem;
   line-height: 1.6;
   color: var(--faint);
-}
-
-.models-view {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-  height: 100%;
-  padding: 26px 34px 40px;
-  box-sizing: border-box;
-  overflow-y: auto;
-  background: var(--bg);
 }
 
 .node-cards {

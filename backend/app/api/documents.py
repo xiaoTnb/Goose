@@ -48,7 +48,7 @@ router = APIRouter(prefix="/api/documents", tags=["文档"])
 # 知识库源文件落盘目录：domains/{domain}/knowledge/（项目约定）
 _DOMAINS_DIR = Path(__file__).resolve().parents[1] / "domains"
 _ALLOWED_SUFFIX = {".md", ".txt", ".docx", ".pdf"}
-_MAX_FILE_BYTES = 10 * 1024 * 1024      # 10MB
+_MAX_FILE_BYTES = 300 * 1024 * 1024     # 300MB
 _STATUSES = ("pending", "approved", "rejected")
 _UNSAFE_CHARS = re.compile(r'[\\/:*?"<>|]')
 
@@ -100,7 +100,21 @@ def _reconcile(db: Session, domain: str) -> None:
 
     这些块本来就已入库，所以 ingested=True。
     """
-    known = set(db.execute(select(Document.doc_id).where(Document.domain == domain)).scalars())
+    rows = db.execute(select(Document).where(Document.domain == domain)).scalars().all()
+    known = {doc.doc_id for doc in rows}
+
+    # MySQL 是登记簿，Chroma 才是检索事实。若进程异常/本地存储被清理，
+    # 不能继续把文档显示成"已入库"，否则问答会静默退回联网搜索。
+    repaired = False
+    for doc in rows:
+        if doc.ingested and pipeline.document_chunk_count(doc.doc_id, doc.domain) == 0:
+            doc.ingested = False
+            doc.chunk_count = 0
+            doc.error = "向量库中未找到该文档的知识块，请点击“通过并入库”修复。"
+            repaired = True
+    if repaired:
+        db.commit()
+
     for c in pipeline.list_documents(domain):
         if c["doc_id"] in known:
             continue
@@ -128,11 +142,12 @@ async def _read_upload(file: UploadFile) -> tuple[bytes, str]:
     if not raw:
         raise HTTPException(status_code=422, detail="文件为空")
     if len(raw) > _MAX_FILE_BYTES:
-        raise HTTPException(status_code=413, detail="文件超过 10MB 上限")
+        raise HTTPException(status_code=413, detail="文件超过 300MB 上限")
     return raw, original.name
 
 
-async def _do_ingest(doc: Document, db: Session, domain: str) -> Document:
+async def _do_ingest(doc: Document, db: Session, domain: str,
+                     *, cached_ocr_only: bool = False) -> Document:
     """真正干活的一步：解析 → 分块 → 向量化 → 写向量库。慢（含 OCR / 远程 embedding）。
 
     前端在等响应期间轮询 /{row_id}/ingest-stage 点亮真实步骤，返回后拿真实块数落定。
@@ -149,11 +164,12 @@ async def _do_ingest(doc: Document, db: Session, domain: str) -> Document:
             pipeline.ingest_document, path, domain, doc.filename,
             "approved" if doc.searchable else "hidden", doc.doc_id,
             partial(_INGEST_STAGE.__setitem__, doc.id),
+            cached_ocr_only=cached_ocr_only,
         )
     except ValueError as exc:
         doc.error = str(exc)
         db.commit()
-        raise HTTPException(status_code=415, detail=str(exc))
+        raise HTTPException(status_code=422, detail=str(exc))
     except ImportError as exc:
         doc.error = f"解析依赖未安装：{exc}"
         db.commit()
@@ -351,11 +367,33 @@ async def reingest(row_id: int, db: Session = Depends(get_db),
     """（重）入库：给入库失败的文档一个重试入口，不重复写块（同 doc_id upsert）。"""
     doc = _get_doc(db, row_id)
     if doc.ingested:
-        raise HTTPException(status_code=400, detail="该文档已入库，如需刷新请先删除后重传")
+        if pipeline.document_chunk_count(doc.doc_id, doc.domain) > 0:
+            raise HTTPException(status_code=400, detail="该文档已入库，如需刷新请先删除后重传")
+        doc.ingested = False
+        doc.chunk_count = 0
+        doc.error = "检测到向量缺失，正在重新入库。"
+        db.commit()
     doc = await _do_ingest(doc, db, doc.domain)
     doc.status = "approved"
     db.commit()
     db.refresh(doc)
+    return _doc_out(doc)
+
+
+@router.post("/{row_id}/ingest-cached")
+async def ingest_cached_ocr(row_id: int, db: Session = Depends(get_db),
+                            _: User = Depends(require_admin)):
+    """仅用已有 OCR 缓存入库，不重试失败页的远程识别。"""
+    doc = _get_doc(db, row_id)
+    if doc.ingested and pipeline.document_chunk_count(doc.doc_id, doc.domain) > 0:
+        raise HTTPException(status_code=400, detail="该文档已入库，不能重复写入")
+    if doc.ingested:
+        doc.ingested = False
+        doc.chunk_count = 0
+        db.commit()
+    doc.status = "approved"
+    db.commit()
+    doc = await _do_ingest(doc, db, doc.domain, cached_ocr_only=True)
     return _doc_out(doc)
 
 

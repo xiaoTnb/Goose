@@ -1,5 +1,5 @@
 <template>
-  <div class="stats-view">
+  <div class="workspace-view stats-view">
     <PageHeader
       title="数据看板"
       sub="问答质量与知识利用情况一览——哪类问题没人答上、哪些资料真正被用到了、引擎跑分如何。"
@@ -382,17 +382,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* 页头/分段切换样式在 PageHeader.vue / styles/admin.css（全局） */
-.stats-view {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-  height: 100%;
-  padding: 26px 34px 40px;
-  box-sizing: border-box;
-  overflow-y: auto;
-  background: var(--bg);
-}
-
 .stats-tip {
   margin-bottom: 14px;
 }

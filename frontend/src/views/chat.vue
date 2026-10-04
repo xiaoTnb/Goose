@@ -1,10 +1,6 @@
 <template>
-  <div class="chat-page" :class="{ 'sidebar-open': sidebarOpen }">
-    <!-- 窄屏（≤1024px）才出现的菜单按钮 + 遮罩：侧栏变抽屉 -->
-    <button class="menu-btn" aria-label="打开侧栏导航" @click="sidebarOpen = true">☰</button>
-    <div v-if="sidebarOpen" class="sidebar-scrim" @click="sidebarOpen = false"></div>
-    <div class="side-wrap">
-      <!-- 单栏侧栏（会话列表已并入本栏，不再单开一列 —— 合并后主面板多出 260px 横向空间） -->
+  <AppShell v-model:sidebar-open="sidebarOpen" menu-label="打开侧栏导航">
+    <template #sidebar>
       <aside class="side-bar">
         <button class="new-session-btn" @click="createSession">＋ 新会话</button>
 
@@ -101,7 +97,7 @@
           </button>
         </div>
       </aside>
-    </div>
+    </template>
     <!-- 主内容区视图切换：对话 / 知识库管理 / 数据看板（豆包式单页三视图） -->
     <section class="main-col">
       <template v-if="view === 'chat'">
@@ -180,6 +176,13 @@
                 preview-teleported
                 class="user-img"
               />
+              <video
+                v-for="(video, vi) in message.videos || []"
+                :key="`video-${vi}`"
+                :src="video.url"
+                controls
+                class="user-video"
+              ></video>
               <div v-if="message.content">{{ message.content }}</div>
               <div v-if="message.attachments && message.attachments.length" class="user-atts">
                 附件：{{ message.attachments.map((a) => a.filename).join('、') }}
@@ -290,11 +293,17 @@
 
       <footer class="composer">
         <!-- 待发送的图片/附件预览条 -->
-        <div v-if="pendingImages.length || pendingFiles.length" class="pending-chips">
+        <div v-if="pendingImages.length || pendingVideos.length || pendingFiles.length" class="pending-chips">
           <span v-for="(img, i) in pendingImages" :key="'img' + i" class="chip">
             <img :src="img.dataUrl" class="chip-thumb" />
             <span class="chip-name">{{ img.name }}</span>
             <span class="chip-x" @click="removeImage(i)">×</span>
+          </span>
+          <span v-for="(video, i) in pendingVideos" :key="'video' + i" class="chip">
+            <span class="chip-name"><el-icon><VideoPause /></el-icon>{{ video.filename }}</span>
+            <span v-if="video.loading" class="chip-loading">上传中…</span>
+            <span v-else-if="video.error" class="chip-error" :title="video.error">上传失败</span>
+            <span class="chip-x" @click="removeVideo(i)">×</span>
           </span>
           <span v-for="(f, i) in pendingFiles" :key="'file' + i" class="chip">
             <span class="chip-name"><el-icon><Document /></el-icon>{{ f.filename }}</span>
@@ -308,6 +317,9 @@
           <div class="tool-btns">
             <button class="tool-btn" title="附图片提问（AI 看图后检索回答）" @click="imageInput?.click()">
               <el-icon><Picture /></el-icon>
+            </button>
+            <button class="tool-btn" title="附视频提问（AI 分析画面和声音）" @click="videoInput?.click()">
+              <el-icon><VideoPause /></el-icon>
             </button>
             <button class="tool-btn" title="附文件提问（md / txt / docx / pdf）" @click="docInput?.click()">
               <el-icon><Paperclip /></el-icon>
@@ -330,6 +342,7 @@
         </div>
 
         <input ref="imageInput" type="file" accept="image/*" multiple hidden @change="onImagePick" />
+        <input ref="videoInput" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v" hidden @change="onVideoPick" />
         <input ref="docInput" type="file" accept=".md,.txt,.docx,.pdf" multiple hidden @change="onFilePick" />
       </footer>
       </template>
@@ -343,17 +356,18 @@
 
     <!-- 登录/注册/修改密码弹窗（不做独立跳转页） -->
     <LoginModal v-model:visible="loginVisible" :initial-tab="loginTab" @logged-in="onLoggedIn" />
-  </div>
+  </AppShell>
 </template>
 
 <script setup>
 import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { DataAnalysis, Collection, User, Lock, Picture, Paperclip, Document, Upload, VideoPause, Cpu } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import AppShell from '../components/AppShell.vue'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import {
-  streamChat, fetchHistory, fetchSessions, claimSessions, uploadAttachment, deleteMessages,
+  streamChat, fetchHistory, fetchSessions, claimSessions, uploadAttachment, uploadVideo, deleteMessages,
   renameSession, deleteSession, sendFeedback,
 } from '../api/sse.js'
 import DocumentsView from './DocumentsView.vue'
@@ -448,8 +462,10 @@ function clearLocalIds() {
 
 // ---- 待发送的图片 / 附件（多模态输入） ----
 const pendingImages = ref([])   // [{name, dataUrl}] 纯前端持有，dataUrl 直接发给后端 VL
+const pendingVideos = ref([])
 const pendingFiles = ref([])    // [{filename, loading, text, error}] 上传解析出文本后随问题发
 const imageInput = ref(null)
+const videoInput = ref(null)
 const docInput = ref(null)
 
 const scrollToBottom = () => {
@@ -674,6 +690,7 @@ const switchSession = async (sid) => {
   // 编辑中的输入属于上个会话，切走即清空（预览条/草稿不跨会话残留）
   draft.value = ''
   pendingImages.value = []
+  pendingVideos.value = []
   pendingFiles.value = []
   try {
     const history = await fetchHistory(sid)
@@ -694,6 +711,7 @@ const switchSession = async (sid) => {
         thinkingCollapsed: true,
         clarify: m.msg_type === 'clarify',   // 历史里的反问轮仍按反问样式渲染
         images: m.images || [],              // 落库图片 URL，切会话回看不再丢
+        videos: m.videos || [],
         attachments: m.files || [],          // 附件（filename + url）
         done: true,
       })
@@ -708,6 +726,7 @@ const switchSession = async (sid) => {
 const MAX_IMAGE_MB = 5
 const MAX_IMAGE_COUNT = 4
 const MAX_FILE_MB = 10
+const MAX_VIDEO_MB = 200
 
 // ---- 图片选择：读成 data URL，后端 VL 模型直接吃 ----
 const onImagePick = (e) => {
@@ -726,6 +745,29 @@ const onImagePick = (e) => {
     reader.onload = () => pendingImages.value.push({ name: file.name, dataUrl: reader.result })
     reader.onerror = () => ElMessage.error(`「${file.name}」读取失败`)
     reader.readAsDataURL(file)
+  }
+}
+
+const onVideoPick = async (e) => {
+  const file = e.target.files?.[0]
+  e.target.value = ''
+  if (!file) return
+  if (!authState.user) { openLogin(); return }
+  if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
+    ElMessage.warning(`「${file.name}」超过 ${MAX_VIDEO_MB}MB，未添加`)
+    return
+  }
+  const entry = { filename: file.name, url: '', loading: true, error: '' }
+  pendingVideos.value = [entry]
+  try {
+    const response = await uploadVideo(file)
+    entry.filename = response.filename
+    entry.url = response.url
+  } catch (error) {
+    entry.error = error.message || '上传失败'
+    ElMessage.error(`「${entry.filename}」${entry.error}`)
+  } finally {
+    entry.loading = false
   }
 }
 
@@ -763,6 +805,7 @@ const onFilePick = async (e) => {
 }
 
 const removeImage = (i) => pendingImages.value.splice(i, 1)
+const removeVideo = (i) => pendingVideos.value.splice(i, 1)
 const removeFile = (i) => pendingFiles.value.splice(i, 1)
 
 const sendMessage = () => {
@@ -770,8 +813,8 @@ const sendMessage = () => {
   if (!authState.user) { openLogin(); return }   // 未登录：拦截并引导登录（后端已强制）
   // 解析中的附件先等一下。原来这里是静默 return —— 点了发送毫无反应，
   // 用户会以为附件已经发出去了，所以改成明确提示。
-  if (pendingFiles.value.some((f) => f.loading)) {
-    ElMessage.warning('附件还在解析中，稍等一下再发送')
+  if (pendingFiles.value.some((f) => f.loading) || pendingVideos.value.some((v) => v.loading)) {
+    ElMessage.warning('附件或视频还在处理中，稍等一下再发送')
     return
   }
   // 解析失败的附件在下面会被排除，这里必须明说，不能悄悄丢掉
@@ -783,11 +826,13 @@ const sendMessage = () => {
   }
   const text = draft.value.trim()
   const images = pendingImages.value.map((p) => p.dataUrl)
+  const videos = pendingVideos.value.filter((v) => !v.loading && !v.error && v.url)
+    .map((v) => ({ filename: v.filename, url: v.url }))
   const attachments = pendingFiles.value
     .filter((f) => !f.loading && !f.error && f.text)
     .map((f) => ({ filename: f.filename, text: f.text, url: f.url || '' }))
   // 文字 / 图片 / 附件，三者有其一即可提问（后端校验已同步放宽）
-  if (!text && images.length === 0 && !attachments.length) return
+  if (!text && images.length === 0 && videos.length === 0 && !attachments.length) return
   if (!sessionId.value) sessionId.value = newSessionId()
   rememberSession(sessionId.value)   // 记进本地名单：未登录时靠它找回，登录时靠它认领
 
@@ -796,10 +841,12 @@ const sendMessage = () => {
     session_id: sessionId.value,
     domain: 'goose',
     images,
+    videos,
     attachments,
   }
   draft.value = ''
   pendingImages.value = []
+  pendingVideos.value = []
   pendingFiles.value = []
   runStream(payload)
 }
@@ -822,6 +869,7 @@ const runStream = (payload) => {
     role: 'user',
     content: payload.message || '',
     images: payload.images || [],
+    videos: payload.videos || [],
     attachments: payload.attachments || [],
     payload,                    // 留给"重新生成"复用
   })
@@ -1100,7 +1148,7 @@ const regenerate = async (index) => {
   if (!userMsg || userMsg.role !== 'user') return
 
   // 剥掉落库时加的多模态标记前缀（[图片×N] [附件：..]），还原纯文本问题
-  const stripTags = (s) => (s || '').replace(/^(\[图片×\d+\]\s*)?(\[附件：[^]]*\]\s*)*/, '')
+  const stripTags = (s) => (s || '').replace(/^(\[图片×\d+\]\s*)?(\[视频×\d+\]\s*)?(\[附件：[^]]*\]\s*)*/, '')
 
   // 本轮消息存了原 payload；历史消息就地重建：图片用落库 URL（后端转 base64 喂 VL）、
   // 附件带 url（后端从落盘文件重新解析文本），不再"切了会话就丢多模态"
@@ -1109,9 +1157,10 @@ const regenerate = async (index) => {
     session_id: sessionId.value,
     domain: 'goose',
     images: userMsg.images || [],
+    videos: userMsg.videos || [],
     attachments: (userMsg.attachments || []).map((f) => ({ filename: f.filename, url: f.url || '' })),
   }
-  if (!payload.message && !(payload.images || []).length) return
+  if (!payload.message && !(payload.images || []).length && !(payload.videos || []).length) return
   payload.session_id = sessionId.value
 
   // 库里回滚：截断到这一问之前（after_id = 该轮之前最后一条落库消息），
@@ -1198,31 +1247,13 @@ watch(() => authState.user, async (u, prev) => {
 </script>
 
 <style scoped>
-.chat-page {
-  display: grid;
-  /* 侧栏宽度随屏宽弹性伸缩：窄屏不挤内容，宽屏不显得细瘦 */
-  grid-template-columns: auto minmax(0, 1fr);   /* 左侧两栏（导航+历史会话）整体 + 右侧主面板 */
-  grid-template-rows: minmax(0, 1fr);   /* 行高锁死在视口内，内容超出交给内部滚动 */
-  height: 100vh;
-  box-sizing: border-box;
-  overflow: hidden;
-  background: var(--card);
-}
-
-/* ---- 左侧两栏：① 导航栏 ② 历史会话栏 ---- */
-.side-wrap {
-  display: flex;
-  width: clamp(260px, 18vw, 320px);   /* 会话并进来后需要比原来的导航栏宽 */
-  min-height: 0;
-  background: var(--side);
-}
-
 /* 侧栏：新会话 / 历史会话 / 系统功能 / 个人区，自上而下一条线 */
 .side-bar {
-  flex: 1;
-  background: var(--side);
-  border-right: 1px solid var(--line);
-  padding: 12px;
+  width: 100%;
+  height: 100%;
+  background: var(--nav);
+  border-right: 0;
+  padding: 18px 14px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1248,19 +1279,32 @@ watch(() => authState.user, async (u, prev) => {
   font-size: 0.76rem;
   font-weight: 500;
   letter-spacing: .02em;
-  color: var(--muted);
+  color: var(--nav-muted);
   flex-shrink: 0;
 }
 
 .session-count {
   font-size: 0.7rem;
-  color: var(--faint);
+  color: var(--nav-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .session-search {
   margin-bottom: 6px;
   flex-shrink: 0;
+}
+
+.session-search :deep(.el-input__wrapper) {
+  background: rgba(255, 255, 255, .1);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .1) inset;
+}
+
+.session-search :deep(.el-input__inner) {
+  color: var(--nav-ink);
+}
+
+.session-search :deep(.el-input__inner::placeholder) {
+  color: var(--nav-muted);
 }
 
 /* 悬停才出现的重命名/删除：平时不占视觉，鼠标上来才露出 */
@@ -1282,13 +1326,13 @@ watch(() => authState.user, async (u, prev) => {
   height: 20px;
   border-radius: var(--radius-xs);
   font-size: 0.76rem;
-  color: var(--muted);
+  color: var(--nav-muted);
   cursor: pointer;
 }
 
 .session-act:hover {
-  color: var(--accent);
-  background: var(--accent-mist);
+  color: var(--nav);
+  background: var(--nav-ink);
 }
 
 .session-act.danger:hover {
@@ -1297,18 +1341,19 @@ watch(() => authState.user, async (u, prev) => {
 }
 
 .new-session-btn {
-  padding: 9px 12px;
-  border: 1px solid var(--accent-2);
-  background: transparent;
-  color: var(--accent-2);
-  border-radius: var(--radius-xs);
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, .2);
+  background: var(--nav-ink);
+  color: var(--nav);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-weight: 600;
   font-size: 0.9rem;
 }
 
 .new-session-btn:hover {
-  background: var(--accent-mist);
+  background: var(--on-accent);
+  box-shadow: 0 8px 18px -14px rgba(0, 0, 0, .9);
 }
 
 .session-list {
@@ -1329,7 +1374,7 @@ watch(() => authState.user, async (u, prev) => {
 }
 
 .session-item {
-  padding: 10px 12px;
+  padding: 9px 10px;
   border-radius: var(--radius-xs);
   cursor: pointer;
   display: flex;
@@ -1340,17 +1385,17 @@ watch(() => authState.user, async (u, prev) => {
 }
 
 .session-item:hover {
-  background: var(--accent-fog);
+  background: rgba(255, 255, 255, .08);
 }
 
 .session-item.active {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
+  background: rgba(255, 255, 255, .14);
+  border-color: rgba(255, 255, 255, .12);
 }
 
 .session-title {
   font-size: 0.88rem;
-  color: var(--ink);
+  color: var(--nav-ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1359,7 +1404,7 @@ watch(() => authState.user, async (u, prev) => {
 
 .session-meta {
   font-size: 0.72rem;
-  color: var(--faint);
+  color: var(--nav-muted);
   white-space: nowrap;
 }
 
@@ -1368,7 +1413,7 @@ watch(() => authState.user, async (u, prev) => {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid rgba(255, 255, 255, .12);
   padding-top: 12px;
   flex-shrink: 0;   /* 导航区固定高度，不参与压缩 */
 }
@@ -1381,23 +1426,23 @@ watch(() => authState.user, async (u, prev) => {
   border-radius: var(--radius-xs);
   cursor: pointer;
   font-size: 0.88rem;
-  color: var(--ink-2);
+  color: var(--nav-ink);
   border: 1px solid transparent;
 }
 
 .nav-item .el-icon {
   font-size: 1rem;
-  color: var(--muted);
+  color: var(--nav-muted);
 }
 
 .nav-item:hover {
-  background: var(--accent-fog);
+  background: rgba(255, 255, 255, .08);
 }
 
 .nav-item.active {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
-  color: var(--accent);
+  background: var(--nav-ink);
+  border-color: transparent;
+  color: var(--nav);
   font-weight: 600;
 }
 
@@ -1407,7 +1452,7 @@ watch(() => authState.user, async (u, prev) => {
 
 .side-foot {
   margin-top: auto;   /* 个人区沉底：会话列表不再撑满，底部对齐改由这里保证 */
-  border-top: 1px solid var(--line);
+  border-top: 1px solid rgba(255, 255, 255, .12);
   padding-top: 12px;
   display: flex;
   flex-direction: column;
@@ -1420,16 +1465,16 @@ watch(() => authState.user, async (u, prev) => {
   justify-content: center;
   gap: 7px;
   padding: 8px 12px;
-  border: 1px solid var(--accent-line);
-  background: var(--card);
+  border: 1px solid rgba(255, 255, 255, .24);
+  background: transparent;
   border-radius: var(--radius-xs);
   cursor: pointer;
   font-size: 0.85rem;
-  color: var(--ink-2);
+  color: var(--nav-ink);
 }
 
 .login-btn:hover {
-  background: var(--accent-mist);
+  background: rgba(255, 255, 255, .1);
 }
 
 .user-chip {
@@ -1443,8 +1488,8 @@ watch(() => authState.user, async (u, prev) => {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: var(--accent-2);
-  color: var(--on-accent);
+  background: var(--signal);
+  color: var(--nav-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1456,7 +1501,7 @@ watch(() => authState.user, async (u, prev) => {
 .user-name {
   flex: 1;
   font-size: 0.85rem;
-  color: var(--ink);
+  color: var(--nav-ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1464,8 +1509,8 @@ watch(() => authState.user, async (u, prev) => {
 
 .role-badge {
   font-size: 0.68rem;
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--nav);
+  background: var(--accent-mist);
   border-radius: 999px;
   padding: 1px 7px;
   flex-shrink: 0;
@@ -1479,12 +1524,12 @@ watch(() => authState.user, async (u, prev) => {
 
 .foot-link {
   font-size: 0.78rem;
-  color: var(--muted);
+  color: var(--nav-muted);
   cursor: pointer;
 }
 
 .foot-link:hover {
-  color: var(--accent);
+  color: var(--nav-ink);
 }
 
 .foot-link.danger:hover {
@@ -1494,34 +1539,36 @@ watch(() => authState.user, async (u, prev) => {
 /* ---- 主列 ---- */
 .main-col {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
   min-height: 0;      /* 允许被 grid 行压缩，消息列表才能获得有限高度去滚动 */
   overflow: hidden;
-  background: var(--card);
+  background: var(--bg);
 }
 
 .chat-header {
-  padding: 16px 22px;
+  padding: 19px var(--page-gutter);
   border-bottom: 1px solid var(--line);
-  background: var(--card);
+  background: rgba(255, 255, 255, .88);
 }
 
 .chat-header h1 {
-  margin: 0;
+  width: min(100%, var(--content-max));
+  margin: 0 auto;
   color: var(--ink);
-  font-size: 1.15rem;
-  font-weight: 650;
-  letter-spacing: -.01em;
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
 }
 
 .message-list {
   flex: 1;
   overflow-y: auto;
-  padding: 18px 18px;
+  padding: 28px var(--page-gutter);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 18px;
   min-height: 0;      /* flex 子项溢出坑：不设会被内容撑开而不滚 */
 }
 
@@ -1536,15 +1583,19 @@ watch(() => authState.user, async (u, prev) => {
 }
 
 .welcome-logo {
-  font-size: 1.05rem;
-  font-weight: 650;
-  color: var(--accent);
-  letter-spacing: .01em;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  font-size: .76rem;
+  font-weight: 700;
+  color: var(--signal);
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
 
 .welcome-title {
-  font-size: 1.7rem;
-  font-weight: 650;
+  font-size: clamp(1.65rem, 2.7vw, 2.35rem);
+  font-weight: 720;
   color: var(--ink);
   letter-spacing: -.02em;
 }
@@ -1678,26 +1729,35 @@ watch(() => authState.user, async (u, prev) => {
 .message-row {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  max-width: 1600px;     /* 消息区限宽：太窄会显得内容漂在中间，太宽行长难读，1600 是折中 */
+  max-width: var(--content-max);
   margin: 0 auto;
 }
 
 .message-row.user {
-  justify-content: flex-end;
+  justify-content: flex-start;
+  flex-direction: row-reverse;
+}
+
+.message-row.user .avatar {
+  background: var(--accent-soft);
+  color: var(--signal);
 }
 
 /* 只让「回答」这一侧撑满：用户气泡保持贴合内容的右对齐小气泡，样式不动。
    不加这条的话，.message-row 的 align-items:flex-start 会把 bubble-wrap
    压成贴合内容宽度，气泡再 stretch 也扩不开。 */
 .message-row.assistant .bubble-wrap {
-  flex: 1 1 auto;
+  flex: 0 1 820px;
+  max-width: min(820px, calc(100% - 44px));
 }
 
 .message-row.user .bubble {
   background: var(--accent-2);
-  color: white;
+  color: var(--on-accent);
+  border-color: transparent;
+  border-radius: var(--radius) var(--radius) 4px var(--radius);
 }
 
 .avatar {
@@ -1709,8 +1769,8 @@ watch(() => authState.user, async (u, prev) => {
   justify-content: center;
   font-size: 0.8rem;
   font-weight: 700;
-  background: var(--accent-soft);
-  color: var(--ink);
+  background: var(--nav);
+  color: var(--nav-ink);
   flex-shrink: 0;
 }
 
@@ -1722,19 +1782,20 @@ watch(() => authState.user, async (u, prev) => {
      短段落会缩成窄条、右侧留一大片空。stretch 让气泡撑满 bubble-wrap，
      行宽由 max-width 统一控制（真正决定"用没用满横向空间"的就是这里）。 */
   align-items: stretch;
-  max-width: 88%;
+  max-width: min(680px, calc(100% - 44px));
 }
 
 .bubble {
   max-width: 100%;
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  line-height: 1.7;
+  padding: 15px 17px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius) var(--radius) var(--radius) 4px;
+  line-height: 1.75;
   color: var(--ink);
-  background: var(--accent-fog);
+  background: var(--card);
   white-space: pre-wrap;
   word-break: break-word;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+  box-shadow: var(--shadow-sm);
 }
 
 /* ---- 思考面板：头部状态条 + 时间线步骤流 ---- */
@@ -1889,7 +1950,7 @@ watch(() => authState.user, async (u, prev) => {
   50% { opacity: 1; }
 }
 
-/* 阶段徽章：检索=蓝 判定=琥珀 改述=紫 */
+/* 阶段徽章只表达层级，不再为每个内部步骤分配不同颜色。 */
 .thinking-step {
   flex-shrink: 0;
   padding: 1px 9px;
@@ -1898,31 +1959,33 @@ watch(() => authState.user, async (u, prev) => {
   font-weight: 700;
   white-space: nowrap;
   line-height: 1.5;
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .step-search {
-  color: #1d4ed8;
-  background: #e0ecfd;
+  color: var(--step-search-ink);
+  background: var(--step-search-bg);
 }
 
 .step-judge {
-  color: var(--warn);
-  background: #fdf0d8;
+  color: var(--step-judge-ink);
+  background: var(--step-judge-bg);
 }
 
 .step-rewrite {
-  color: #7c3aed;
-  background: #ece7fc;
+  color: var(--step-rewrite-ink);
+  background: var(--step-rewrite-bg);
 }
 
 .step-web {
-  color: #0f766e;
-  background: #dcf5f1;
+  color: var(--step-web-ink);
+  background: var(--step-web-bg);
 }
 
 .step-self {
-  color: #92400e;
-  background: #fbeee0;
+  color: var(--step-self-ink);
+  background: var(--step-self-bg);
 }
 
 .thinking-detail {
@@ -1958,7 +2021,7 @@ watch(() => authState.user, async (u, prev) => {
   flex-shrink: 0;
   margin-top: 1px;
   border-radius: 50%;
-  background: #f59e0b;   /* 与 .selfcheck-icon 同色，沿用既有写法 */
+  background: var(--accent-2);
   color: var(--on-accent);
   font-size: 0.7rem;
   font-weight: 700;
@@ -1995,7 +2058,7 @@ watch(() => authState.user, async (u, prev) => {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #f59e0b;
+  background: var(--accent-2);
   color: var(--on-accent);
   font-size: 0.7rem;
   font-weight: 700;
@@ -2101,10 +2164,10 @@ watch(() => authState.user, async (u, prev) => {
 .composer {
   display: flex;
   flex-direction: column;   /* 预览条在上、输入行在下 */
-  gap: 10px;
-  padding: 16px 28px 22px;
-  border-top: 1px solid var(--line);
-  background: var(--card);
+  gap: 9px;
+  padding: 14px var(--page-gutter) 20px;
+  border-top: 1px solid rgba(221, 232, 227, .8);
+  background: rgba(244, 247, 245, .92);
   flex-shrink: 0;
   transition: border-color .18s ease;
 }
@@ -2122,7 +2185,7 @@ watch(() => authState.user, async (u, prev) => {
   flex-wrap: wrap;
   gap: 8px;
   width: 100%;
-  max-width: 1600px;
+  max-width: var(--content-max);
   margin: 0 auto;
 }
 
@@ -2181,29 +2244,34 @@ watch(() => authState.user, async (u, prev) => {
 /* ---- 输入行：工具按钮 + 文本框 + 发送 ---- */
 .input-row {
   display: flex;
-  gap: 10px;
-  align-items: flex-end;
+  gap: 8px;
+  align-items: center;
   width: 100%;
-  max-width: 1600px;     /* 必须与消息区同宽，否则输入框与消息左右不齐 */
+  max-width: var(--content-max);
   margin: 0 auto;
+  padding: 7px 8px 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
 }
 
 .tool-btns {
   display: flex;
-  gap: 6px;
+  gap: 2px;
   flex-shrink: 0;   /* 窄屏不给压缩，否则两个按钮会被挤变形 */
-  padding-bottom: 6px;
+  padding-bottom: 0;
 }
 
 .tool-btn {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--accent-line);
+  border: 1px solid transparent;
   border-radius: var(--radius-xs);
-  background: var(--side);
+  background: transparent;
   cursor: pointer;
   font-size: 1.05rem;
   color: var(--muted);
@@ -2211,7 +2279,7 @@ watch(() => authState.user, async (u, prev) => {
 }
 
 .tool-btn:hover {
-  background: var(--accent-mist);
+  background: var(--accent-fog);
   border-color: var(--accent-line);
 }
 
@@ -2221,8 +2289,8 @@ watch(() => authState.user, async (u, prev) => {
 }
 
 .composer :deep(.el-textarea__inner) {
-  min-height: 68px;        /* 两行起步，别让输入框挤成一条 */
-  padding: 12px 2px;
+  min-height: 52px;
+  padding: 10px 4px;
   border: none;
   border-radius: 0;
   background: transparent;
@@ -2239,8 +2307,9 @@ watch(() => authState.user, async (u, prev) => {
 }
 
 .composer :deep(.el-button) {
-  min-width: 84px;
-  border-radius: var(--radius-xs);
+  min-width: 76px;
+  min-height: 38px;
+  border-radius: var(--radius-sm);
   font-weight: 600;
 }
 
@@ -2255,16 +2324,23 @@ watch(() => authState.user, async (u, prev) => {
   cursor: zoom-in;   /* 点击可放大（el-image 的 preview-src-list） */
 }
 
+.user-video {
+  display: block;
+  width: min(420px, 100%);
+  margin: 8px 0;
+  border-radius: var(--radius-xs);
+}
+
 .user-atts {
   font-size: 0.78rem;
   opacity: 0.85;
   margin-top: 4px;
 }
 
-/* ---- clarify 反问气泡：琥珀虚线，一眼区分"不是正式回答" ---- */
+/* ---- clarify 反问气泡：同一色系虚线，只与正式回答区分层级 ---- */
 .bubble.clarify {
   background: var(--warn-soft);
-  border: 1px dashed #f59e0b;
+  border: 1px dashed var(--accent-line);
   color: var(--warn);
 }
 
@@ -2284,13 +2360,13 @@ watch(() => authState.user, async (u, prev) => {
   margin-right: 4px;
 }
 
-/* ---- clarify 附带的知识库线索块（琥珀浅色系） ---- */
+/* ---- clarify 附带的知识库线索块 ---- */
 .related-box {
   width: 100%;
   max-width: 100%;
-  border: 1px solid #fde8c4;
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fffdf5;
+  background: var(--side);
 }
 
 .related-title {
@@ -2301,7 +2377,7 @@ watch(() => authState.user, async (u, prev) => {
 }
 
 .related-item {
-  border-top: 1px dashed #fde8c4;
+  border-top: 1px dashed var(--line);
   padding: 8px 12px;
 }
 
@@ -2367,60 +2443,7 @@ watch(() => authState.user, async (u, prev) => {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- 窄屏抽屉：≤1024px 侧栏收起，菜单按钮唤出 ---- */
-.menu-btn,
-.sidebar-scrim {
-  display: none;
-}
-
 @media (max-width: 1024px) {
-  .chat-page {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .side-wrap {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 30;
-    width: min(88vw, 300px);
-    transform: translateX(-100%);
-    transition: transform .22s ease;
-    box-shadow: 0 0 40px rgba(15, 23, 42, .18);
-  }
-
-  .chat-page.sidebar-open .side-wrap {
-    transform: none;
-  }
-
-  .menu-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: fixed;
-    top: 12px;
-    left: 12px;
-    z-index: 25;
-    width: 36px;
-    height: 36px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--card);
-    color: var(--ink-2);
-    font-size: 1rem;
-    cursor: pointer;
-    box-shadow: var(--shadow-sm);
-  }
-
-  .sidebar-scrim {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 28;
-    background: rgba(15, 23, 42, .32);
-  }
-
   .chat-header {
     padding-left: 56px;   /* 给菜单按钮让位 */
   }
@@ -2439,12 +2462,5 @@ watch(() => authState.user, async (u, prev) => {
     padding: 10px 2px;
   }
 
-  /* 管理子页页头同样给菜单按钮让位 */
-  :deep(.docs-view),
-  :deep(.users-view),
-  :deep(.submit-view),
-  :deep(.stats-view) {
-    padding-top: 56px;
-  }
 }
 </style>

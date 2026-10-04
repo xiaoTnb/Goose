@@ -1,0 +1,52 @@
+/* 应用骨架：页面不再自行处理视口、滚动容器和内容最大宽度。 */
+:root {
+  --sidebar-width: clamp(268px, 18vw, 320px);
+  --content-max: 1180px;
+  --page-gutter: clamp(16px, 2.2vw, 34px);
+  --page-block-gutter: 26px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+.workspace-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: var(--page-block-gutter) var(--page-gutter) 40px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  background: var(--bg);
+}
+
+@media (max-width: 1024px) {
+  :root {
+    --page-block-gutter: 18px;
+  }
+
+  .workspace-view {
+    padding-top: 62px;
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --content-max: 100%;
+    --page-gutter: 12px;
+  }
+}

@@ -7,9 +7,15 @@ core 铁律：不 import fastapi；模型名从 config 由调用方(m3 nodes)读
 """
 from __future__ import annotations
 
+import base64
+import json
 import os
+import re
+import tempfile
 from pathlib import Path
 from typing import Iterator
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 from dotenv import load_dotenv
 
@@ -24,9 +30,13 @@ load_dotenv(_PROJECT_ROOT / ".env")
 # ⚠ 切勿填 compatible-mode/v1：SDK 的原生 Generation/TextEmbedding 走 base_http_api_url，
 #   填兼容端点会让原生调用变成 404。要用兼容端点独有的模型，得另开一条协议通道。
 _BASE_URL = os.getenv("DASHSCOPE_BASE_URL", "").strip()
+_OMNI_BASE_URL = os.getenv(
+    "DASHSCOPE_OMNI_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1"
+).strip().rstrip("/")
 
 # 网络抖动特征（dashscope 底层是 requests，SSL 断连/超时的报错文本里都有这些词）
 _NET_ERR_HINTS = ("ssl", "connection", "timeout", "eof")
+_DATA_IMAGE_URL_RE = re.compile(r"^data:image/(png|jpe?g|webp|gif|bmp);base64,(.+)$", re.DOTALL)
 
 # 「这个模型本身不可用」的特征 —— 换一个模型就能解决，值得自动降级。
 # 刻意不把整个 InvalidParameter 都算进来：参数写错（比如图片格式不对）换模型也没用，
@@ -269,6 +279,21 @@ def call_vl(
     tried: list[str] = []
     last = ""
     for cand in model_health.candidates(model, vision=True):
+        # 某些兼容端点会错误校验 data:image/...；Omni 使用 DashScope SDK 的
+        # file:// 本地文件输入，由 SDK 转成模型可访问的临时资源。
+        if cand == "qwen3.8-omni-flash":
+            try:
+                result = _call_omni_image_vl(prompt, images, model=cand)
+            except RuntimeError as exc:
+                if not _model_down("HTTP", str(exc)):
+                    raise
+                tried.append(cand)
+                model_health.mark_bad(model, cand, vision=True, reason=str(exc))
+                last = str(exc)
+                continue
+            model_health.mark_good(model, cand, vision=True)
+            return result
+
         resp = _with_net_retry(lambda c=cand: MultiModalConversation.call(
             model=c, messages=[{"role": "user", "content": content}]
         ))
@@ -292,3 +317,94 @@ def call_vl(
             continue
         raise RuntimeError(f"视觉模型调用失败：{code} {msg}")
     raise RuntimeError(_all_down_msg("视觉模型调用失败", tried, last))
+
+
+def _call_omni_image_vl(prompt: str, images: list[str], *, model: str) -> str:
+    """以 SDK 的 file:// 输入调用 Omni，规避兼容端点对 data URL 的误判。"""
+    from dashscope import MultiModalConversation
+
+    _apply_base_url()
+    with tempfile.TemporaryDirectory(prefix="geoagent-vl-") as directory:
+        content = [{"image": _materialize_image_url(image, Path(directory), index)}
+                   for index, image in enumerate(images)]
+        content.append({"text": prompt})
+        resp = _with_net_retry(lambda: MultiModalConversation.call(
+            model=model, messages=[{"role": "user", "content": content}]
+        ))
+    if resp.status_code != 200:
+        raise RuntimeError(f"视觉模型调用失败：{resp.code} {resp.message}")
+    output = resp.output.choices[0].message.content
+    if isinstance(output, str):
+        return output
+    if isinstance(output, list):
+        return "\n".join(item.get("text", "") for item in output if isinstance(item, dict))
+    return ""
+
+
+def _materialize_image_url(image: str, directory: Path, index: int) -> str:
+    """将 Data URI 写为临时图片；公网 URL 保持原样。"""
+    match = _DATA_IMAGE_URL_RE.match(image.strip())
+    if not match:
+        return image
+    extension = "jpg" if match.group(1).startswith("jp") else match.group(1)
+    target = directory / f"image-{index}.{extension}"
+    try:
+        target.write_bytes(base64.b64decode(match.group(2), validate=True))
+    except ValueError as exc:
+        raise RuntimeError("视觉模型调用失败：图片 Base64 数据无效") from exc
+    return target.resolve().as_uri()
+
+
+def _response_output_text(data: dict) -> str:
+    """兼容 Responses API 的 output_text 快捷字段与标准 output 结构。"""
+    text = str(data.get("output_text") or "").strip()
+    if text:
+        return text
+    parts: list[str] = []
+    for output in data.get("output") or []:
+        for content in output.get("content") or []:
+            if content.get("type") == "output_text" and content.get("text"):
+                parts.append(str(content["text"]))
+    text = "\n".join(parts).strip()
+    if text:
+        return text
+    raise RuntimeError("视觉模型调用失败：Responses API 未返回文本内容")
+
+
+def call_video_vl(prompt: str, video_url: str, *, model: str) -> str:
+    """调用 Responses API 理解一段可公开访问的视频并返回文本转写。"""
+    api_key = os.getenv("DASHSCOPE_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("视觉模型调用失败：未配置 DASHSCOPE_API_KEY")
+    if not _OMNI_BASE_URL:
+        raise RuntimeError("视觉模型调用失败：未配置 DASHSCOPE_OMNI_BASE_URL")
+
+    payload = {
+        "model": model,
+        "input": [{
+            "role": "user",
+            "content": [
+                {"type": "input_text", "text": prompt},
+                {"type": "input_video", "video_url": video_url},
+            ],
+        }],
+    }
+    request = Request(
+        f"{_OMNI_BASE_URL}/responses",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=180) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"视觉模型调用失败：HTTP {exc.code} {detail}") from exc
+    except URLError as exc:
+        raise RuntimeError(f"视觉模型调用失败：网络连接失败：{exc.reason}") from exc
+
+    return _response_output_text(data)

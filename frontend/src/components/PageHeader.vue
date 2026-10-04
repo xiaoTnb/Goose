@@ -24,19 +24,21 @@ defineProps({
   justify-content: space-between;
   gap: var(--sp-4);
   flex-wrap: wrap;
+  padding-bottom: var(--sp-4);
+  border-bottom: 1px solid var(--line);
 }
 
 .head-left h2 {
   margin: 0;
-  font-size: var(--fs-xl);
-  font-weight: 650;
-  letter-spacing: -.01em;
+  font-size: clamp(1.3rem, 2vw, 1.65rem);
+  font-weight: 720;
+  letter-spacing: -.025em;
   color: var(--ink);
 }
 
 .head-sub {
-  margin: 6px 0 0;
-  font-size: .82rem;
+  margin: 7px 0 0;
+  font-size: .84rem;
   color: var(--muted);
   max-width: 76ch;
 }

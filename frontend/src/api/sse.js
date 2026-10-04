@@ -131,6 +131,21 @@ export async function uploadAttachment(file) {
   return res.json()
 }
 
+export async function uploadVideo(file) {
+  const form = new FormData()
+  form.append('file', file)
+  const res = await fetch('/api/chat/videos', {
+    method: 'POST',
+    headers: authHeaders(),
+    body: form,
+  })
+  if (!res.ok) {
+    const detail = await res.json().catch(() => ({}))
+    throw new Error(detail.detail || `视频上传失败: ${res.status}`)
+  }
+  return res.json()
+}
+
 // 会话回滚：删除 after_id 之后的所有消息（前端"重新生成"用）
 export async function deleteMessages(sessionId, afterId = 0) {
   const res = await fetch(

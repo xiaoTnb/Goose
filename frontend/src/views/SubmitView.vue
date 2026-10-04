@@ -1,5 +1,5 @@
 <template>
-  <div class="submit-view">
+  <div class="workspace-view submit-view">
     <PageHeader
       title="资料投稿"
       sub="把你手上有用的资料传上来，管理员审核通过后会进入知识库，全站问答就能用上。"
@@ -13,7 +13,7 @@
         <span class="step-no">1</span>
         <div>
           <p class="step-title">上传资料</p>
-          <p class="step-desc">支持 md / txt / docx / pdf，单个不超过 10MB。</p>
+          <p class="step-desc">支持 md / txt / docx / pdf，单个不超过 300MB。</p>
         </div>
       </li>
       <li class="step">
@@ -149,17 +149,6 @@ onMounted(load)
 
 <style scoped>
 /* 页头/按钮/徽章样式在 PageHeader.vue / StatusPill.vue / styles/admin.css */
-.submit-view {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  height: 100%;
-  padding: 26px 34px 40px;
-  box-sizing: border-box;
-  overflow-y: auto;
-  background: var(--bg);
-}
-
 /* ---- 三步说明 ---- */
 .steps {
   display: grid;

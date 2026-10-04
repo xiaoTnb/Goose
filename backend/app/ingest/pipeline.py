@@ -63,7 +63,8 @@ def ingest_document(file_path: str | Path, domain: str = "goose",
                     source_name: str | None = None,
                     status: str = "pending",
                     doc_id: str | None = None,
-                    on_stage=None) -> dict:
+                    on_stage=None,
+                    cached_ocr_only: bool = False) -> dict:
     """解析→切块→向量化→入库。成功返回 {doc_id, chunks, source}。
 
     source_name：引用来源展示名（M6 上传时传原始文件名，落盘文件带 uuid 前缀防重名）。
@@ -73,6 +74,7 @@ def ingest_document(file_path: str | Path, domain: str = "goose",
             两边必须用同一个 id 才能对上登记簿）。不传则现场生成。
     on_stage：可选回调 fn(stage)，进入每个阶段时上报真实进度
               （parse / chunk / embed / write），供管理端轮询展示。
+    cached_ocr_only：只用本地已有的 OCR 页缓存，不再调用远程 OCR。
     """
     def _stage(name: str) -> None:
         if on_stage:
@@ -83,7 +85,7 @@ def ingest_document(file_path: str | Path, domain: str = "goose",
 
     source = source_name or Path(file_path).name
     _stage("parse")
-    text = parser.parse_to_text(file_path)          # ① 解析
+    text = parser.parse_to_text(file_path, cached_ocr_only=cached_ocr_only)  # ① 解析
 
     _stage("chunk")
     cfg = load_domain(domain)                       # 切块参数同样来自 config
@@ -140,6 +142,11 @@ def list_documents(domain: str = "goose", status: str | None = None) -> list:
     if status:
         result = [d for d in result if d["status"] == status]
     return sorted(result, key=lambda d: d["created_at"], reverse=True)
+
+
+def document_chunk_count(doc_id: str, domain: str = "goose") -> int:
+    """返回某登记文档在向量库中的真实块数，用于与 MySQL 状态对账。"""
+    return len(_collection(domain, _client()).get(where={"doc_id": doc_id})["ids"])
 
 
 def get_preview(doc_id: str, domain: str = "goose") -> dict:

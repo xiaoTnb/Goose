@@ -4,43 +4,57 @@
  *       分类徽章（检索蓝/判定琥珀/改述紫）是"分类色"不是品牌色，允许字面量。
  */
 :root {
-  /* ---- 品牌（青绿） ---- */
-  --accent: #0f766e;        /* 深主色：标题级强调、激活态文字 */
-  --accent-2: #1d9b73;      /* 主色：按钮、用户气泡、状态点 */
-  --accent-soft: #e7f4f0;   /* 主色浅底：badge/pill/激活背景 */
-  --accent-mist: #dff5ec;   /* hover 底 */
-  --accent-line: #bfe3d5;   /* 主色描边 */
-  --accent-fog: #eef5f4;    /* 最淡：气泡/悬停面 */
+  /* ---- 品牌：山林工作台 ---- */
+  --accent: #185f55;        /* 深松绿：标题级强调、激活态文字 */
+  --accent-2: #277b6c;      /* 主色：按钮、用户气泡、状态点 */
+  --accent-soft: #e1f0ea;   /* 主色浅底：badge/pill/激活背景 */
+  --accent-mist: #cfe7de;   /* hover 底 */
+  --accent-line: #afd5c8;   /* 主色描边 */
+  --accent-fog: #f0f7f4;    /* 最淡：气泡/悬停面 */
+  --nav: #163d38;           /* 侧栏深色基底 */
+  --nav-ink: #f3f8f5;
+  --nav-muted: #b7cdc4;
+  --signal: #277b6c;        /* 单一强调色，不再引入第二种暖色 */
+  --step-search-bg: #e1f0ea;
+  --step-judge-bg: #e7f2ed;
+  --step-rewrite-bg: #edf4f1;
+  --step-web-bg: #f1f6f4;
+  --step-self-bg: #e5eeea;
+  --step-search-ink: #185f55;
+  --step-judge-ink: #2f695d;
+  --step-rewrite-ink: #466e65;
+  --step-web-ink: #58776f;
+  --step-self-ink: #385f56;
 
   /* ---- 中性 ---- */
-  --ink: #0f172a;
-  --ink-2: #334155;
-  --muted: #64748b;
-  --faint: #94a3b8;
-  --line: #e6eceb;
-  --line-soft: #f0f4f3;
-  --bg: #f5f8f7;
+  --ink: #182926;
+  --ink-2: #38504a;
+  --muted: #6d817b;
+  --faint: #93a39f;
+  --line: #dde8e3;
+  --line-soft: #f1f5f3;
+  --bg: #f4f7f5;
   --card: #ffffff;
   --side: #fbfcfb;
   --on-accent: #ffffff;     /* 主色/强调色底上的文字 */
 
   /* ---- 语义 ---- */
-  --ok: #059669;
-  --ok-soft: #ecfdf5;
-  --warn: #b45309;
-  --warn-soft: #fffbeb;
-  --warn-line: #fcd34d;
-  --danger: #dc2626;
-  --danger-2: #b91c1c;
-  --danger-soft: #fef2f2;
-  --danger-line: #fecaca;
+  --ok: var(--accent);
+  --ok-soft: var(--accent-fog);
+  --warn: var(--ink-2);
+  --warn-soft: var(--line-soft);
+  --warn-line: var(--line);
+  --danger: #805b5b;
+  --danger-2: #654646;
+  --danger-soft: #f7f2f2;
+  --danger-line: #e7d8d8;
 
   /* ---- 尺度 ---- */
-  --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius: 14px;           /* 卡片/气泡 */
-  --radius-lg: 18px;        /* 大卡片/弹窗 */
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius: 18px;           /* 卡片/气泡 */
+  --radius-lg: 24px;        /* 大卡片/弹窗 */
   --radius-pill: 999px;
   --sp-1: 4px;
   --sp-2: 8px;
@@ -53,9 +67,9 @@
   --fs-md: .9rem;
   --fs-lg: 1.1rem;
   --fs-xl: 1.5rem;
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, .05), 0 1px 1px rgba(15, 23, 42, .03);
-  --shadow: 0 2px 6px rgba(15, 23, 42, .05), 0 14px 34px -18px rgba(15, 23, 42, .18);
-  --shadow-md: 0 8px 18px -6px rgba(15, 23, 42, .10), 0 22px 46px -24px rgba(15, 23, 42, .20);
+  --shadow-sm: 0 1px 2px rgba(24, 41, 38, .04), 0 5px 14px -10px rgba(24, 41, 38, .18);
+  --shadow: 0 10px 28px -20px rgba(24, 65, 56, .30), 0 2px 7px rgba(24, 41, 38, .04);
+  --shadow-md: 0 18px 44px -26px rgba(24, 65, 56, .38), 0 5px 14px rgba(24, 41, 38, .06);
 }
 
 /* ---- 全局基底（原散在 App.vue 的 :global 逃逸，统一收到这里） ---- */
@@ -90,11 +104,11 @@ body,
 
 /* Element Plus 主按钮跟随品牌色（否则仍是 EP 默认蓝） */
 :root {
-  --el-color-primary: #1d9b73;
-  --el-color-primary-light-3: #57b796;
-  --el-color-primary-light-5: #8ecdb8;
-  --el-color-primary-light-7: #bfe3d5;
-  --el-color-primary-light-8: #d7efe6;
-  --el-color-primary-light-9: #e7f4f0;
-  --el-color-primary-dark-2: #0f766e;
+  --el-color-primary: #277b6c;
+  --el-color-primary-light-3: #63a899;
+  --el-color-primary-light-5: #91c3b8;
+  --el-color-primary-light-7: #b9dbd2;
+  --el-color-primary-light-8: #d1e7e0;
+  --el-color-primary-light-9: #e7f2ee;
+  --el-color-primary-dark-2: #185f55;
 }

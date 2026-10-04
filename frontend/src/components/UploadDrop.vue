@@ -32,7 +32,7 @@ import { UploadFilled } from '@element-plus/icons-vue'
 
 const props = defineProps({
   accept: { type: String, default: '.md,.txt,.docx,.pdf' },
-  hint: { type: String, default: '支持 md / txt / docx / pdf，单个不超过 10MB' },
+  hint: { type: String, default: '支持 md / txt / docx / pdf，单个不超过 300MB' },
   busy: Boolean,
   busyText: { type: String, default: '正在解析…' },
   compact: Boolean,
@@ -74,7 +74,7 @@ const onPick = (e) => {
 }
 
 .drop:hover {
-  border-color: #cbd5e1;
+  border-color: var(--accent-line);
   box-shadow: var(--shadow-sm);
   transform: translateY(-1px);
 }

@@ -1,5 +1,5 @@
 <template>
-  <div class="docs-view">
+  <div class="workspace-view docs-view">
     <!-- ===== 页头 ===== -->
     <PageHeader
       title="知识库管理"
@@ -48,7 +48,7 @@
       class="uploader"
       :busy="uploading"
       busy-text="正在解析并入库…"
-      hint="支持 md / txt / docx / pdf，单个不超过 10MB；扫描版 PDF 走 OCR 会慢一些"
+      hint="支持 md / txt / docx / pdf，单个不超过 300MB；扫描版 PDF 走 OCR 会慢一些"
       @file="onUpload"
     />
 
@@ -95,6 +95,14 @@
             <button class="op" @click="openPreview(d)">预览</button>
             <button v-if="!d.ingested" class="op primary" :disabled="!!busyId" @click="approve(d)">
               通过并入库
+            </button>
+            <button
+              v-if="!d.ingested && hasOcrFailure(d)"
+              class="op"
+              :disabled="!!busyId"
+              @click="ingestCached(d)"
+            >
+              仅用已识别内容入库
             </button>
             <button v-else-if="d.status !== 'approved'" class="op primary" :disabled="!!busyId" @click="approve(d)">
               重新启用
@@ -161,7 +169,7 @@ import PageHeader from '../components/PageHeader.vue'
 import StatusPill from '../components/StatusPill.vue'
 import {
   fetchDocs, fetchPolicy, savePolicy, uploadDoc,
-  reviewDoc, setDocSearchable, previewDoc, removeDoc, fetchIngestStage,
+  reviewDoc, ingestCachedDoc, setDocSearchable, previewDoc, removeDoc, fetchIngestStage,
 } from '../api/docs.js'
 
 const domains = [
@@ -346,6 +354,25 @@ const approve = async (row) => {
   }
 }
 
+const hasOcrFailure = (row) => /OCR/.test(row.error || '')
+
+const ingestCached = async (row) => {
+  if (busyId.value) return
+  busyId.value = row.id
+  startFlow(row.id)
+  try {
+    const updated = await ingestCachedDoc(row.id)
+    Object.assign(row, updated)
+    finishFlow(row.id, updated.chunk_count)
+    ElMessage.success(`已用已识别页面入库：${updated.chunk_count} 块`)
+  } catch (e) {
+    finishFlow(row.id, 0, e.message)
+    ElMessage.error(e.message)
+  } finally {
+    busyId.value = null
+  }
+}
+
 const reject = async (row) => {
   if (busyId.value) return
   busyId.value = row.id
@@ -410,17 +437,6 @@ onMounted(() => {
 
 <style scoped>
 /* 页头/按钮/徽章样式在 PageHeader.vue / StatusPill.vue / styles/admin.css */
-.docs-view {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-  height: 100%;
-  padding: 26px 34px 40px;
-  box-sizing: border-box;
-  overflow-y: auto;
-  background: var(--bg);
-}
-
 /* ---- 页头右侧控件 ---- */
 .status-select {
   width: 118px;
@@ -572,7 +588,7 @@ onMounted(() => {
 }
 
 .flow.failed {
-  border-top: 1px dashed #fecaca;
+  border-top: 1px dashed var(--danger-line);
   margin-top: 2px;
   padding-top: 14px;
 }
@@ -655,7 +671,7 @@ onMounted(() => {
 }
 
 .flow.failed .flow-fill {
-  background: linear-gradient(90deg, #fca5a5, var(--danger));
+  background: var(--danger);
 }
 
 .flow-note {
