@@ -50,7 +50,6 @@
 | `backend/app/ingest/*`                      | M2 | ✔ 已建 | parser/chunker/pipeline                        |
 | `backend/app/domains/config.py`             | M2 | ✔ 已建 | 领域配置读取                                         |
 | `backend/app/domains/goose/*`               | M2 | ✔ 已建 | 鹅知识库 + config.yaml + 样例                        |
-| `backend/app/domains/student/*`             | M2 | 占位   | 学生版（可后补）                                       |
 | `backend/tests/*`                           | M6 | ✔ 已建 | chunker/parser/pipeline 单测 + 验收脚本              |
 
 > 其他根级共同文件：`frontend/src/main.js` `App.vue`（M4 建骨架即可）；`data/uploads/`(gitignore 内，运行时产生)。
@@ -70,7 +69,7 @@
 ### 3.1 向量库入库格式（M2 产出 → M3 消费）
 
 ```
-collection 名：{领域}_kb        → goose_kb / student_kb
+collection 名：goose_kb
 chunk id   ：md5(doc_id + 内容)  → 每文档块唯一；跨文档状态隔离
                                     （代价：不同文档含相同文本会各存一份，
                                       已放弃"内容md5→重复上传覆盖"）
@@ -93,7 +92,7 @@ M3 检索**永远**带过滤 `status == "approved"`。（完整版：M2 章）
 async def ask_stream(domain: str, query: str, session_id: str,
                      history: list | None = None, images: list | None = None,
                      attachments: list | None = None) -> AsyncIterator[dict]
-  domain      : "goose" | "student"
+  domain      : "goose"
   query       : 用户原话（质检锚定它，不锚定改写后）
   history     : 前几轮 [{"q":..,"a":..}]，最多 5 轮（Query 理解 + 生成上下文）
   images      : 图片 data URL / 公网 URL 列表；VL 模型转写成文字问题后走文本管线

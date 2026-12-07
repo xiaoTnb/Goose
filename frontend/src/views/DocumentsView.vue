@@ -175,7 +175,6 @@ import {
 
 const domains = [
   { key: 'goose', label: '鹅养殖' },
-  { key: 'student', label: '学生事务' },
 ]
 const domain = ref('goose')
 const statusFilter = ref('')

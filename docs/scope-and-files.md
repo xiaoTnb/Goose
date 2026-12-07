@@ -34,7 +34,6 @@ backend/app/ingest/
 backend/app/domains/goose/
     config.yaml    # 领域配置（阈值/提示词/collection名）
     data/          # 鹅知识源文件放这里
-backend/app/domains/student/config.yaml + data/
 backend/app/ingest/__init__.py
 ```
 **目录范围**：`backend/app/ingest/` + `backend/app/domains/`。可新建 `backend/scripts/` 做重建库脚本。

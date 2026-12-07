@@ -8,7 +8,7 @@
     updated_at        DATETIME  NULL
 
 节点枚举：query_understand | judge | generate | selfcheck | vision | rerank
-域枚举：goose | student（从 config.yaml 读取）
+当前领域：goose
 """
 from datetime import datetime
 from sqlalchemy import Column, String, Float, Integer, DateTime

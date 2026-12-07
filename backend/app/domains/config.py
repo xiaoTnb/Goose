@@ -1,8 +1,7 @@
 """领域配置读取 — 归属 M2。读 domains/{name}/config.yaml，驱动各领域参数。
 
 支撑契约铁律①：领域知识只活在 domains/，core 不硬编码领域词、只读配置。
-换领域(goose→student)只需改 domains/{name}/config.yaml + 放知识文件，
-代码一行不用动。collection 名、chunk 阈值、检索参数全在 yaml 里。
+当前项目只启用 goose 鹅养殖领域；collection 名、chunk 阈值、检索参数全在 yaml 里。
 """
 from __future__ import annotations
 

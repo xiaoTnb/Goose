@@ -207,7 +207,6 @@ import { fetchModelOptions, fetchModels, saveModels, testModel } from '../api/mo
 
 const domains = [
   { key: 'goose', label: '鹅养殖' },
-  { key: 'student', label: '学生事务' },
 ]
 // 全部节点均暴露。历史教训：这里曾经只有 judge/generate，
 // 于是 selfcheck 在后台完全看不到、也就没人去改它 —— 它欠费时整条问答直接挂，

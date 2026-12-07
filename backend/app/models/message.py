@@ -24,7 +24,7 @@ class Message(Base):
     # 同一会话所有消息 user_id 一致（登录认领接口会把本浏览器匿名会话整体划归本人）。
     user_id: Mapped[Optional[int]] = mapped_column(Integer, index=True, nullable=True)
     role: Mapped[str] = mapped_column(String(16), nullable=False)      # user / assistant
-    domain: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)  # 提问所在域（goose/student），看板按域筛
+    domain: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)  # 提问所在域（当前为 goose），看板按域筛
     msg_type: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)  # chat / clarify（缺省视为 chat）
     content: Mapped[str] = mapped_column(Text, nullable=False)         # 提问 或 答案文本
     sources: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # assistant 的来源 JSON

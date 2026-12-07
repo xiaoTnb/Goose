@@ -71,7 +71,7 @@ class VideoAttachment(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field("", description="用户提问内容（纯图片提问可为空）")
     session_id: str = Field("demo-session", description="会话 ID")
-    domain: str = Field("goose", description="领域名，goose / student")
+    domain: str = Field("goose", description="领域名，目前仅支持 goose")
     images: list[str] = Field(default_factory=list, description="图片 data URL / 公网 URL 列表")
     videos: list[VideoAttachment] = Field(default_factory=list, description="当轮视频")
     attachments: list[Attachment] = Field(default_factory=list, description="当轮附件")

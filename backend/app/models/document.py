@@ -19,7 +19,7 @@ class Document(Base):
     __tablename__ = "documents"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    domain: Mapped[str] = mapped_column(String(32), index=True, nullable=False)  # goose / student
+    domain: Mapped[str] = mapped_column(String(32), index=True, nullable=False)  # 当前仅使用 goose
     filename: Mapped[str] = mapped_column(String(255), nullable=False)           # 原始文件名（引用来源展示用）
     doc_id: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)  # Chroma 文档 id
     # 审核状态（维度一）：pending 待审核 / approved 已通过 / rejected 已拒绝。
