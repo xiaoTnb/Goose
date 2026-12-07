@@ -7,9 +7,9 @@
     Hit Rate@5   top5 召回里出现至少一块标题含 expect_source_keywords
     MRR          第一个相关块的排位的倒数（召回 0 个 → 0）
     拒答正确率   absent 题答案命中拒答正则（多措辞，见 _REFUSAL_PATTERNS）即算对
-    关键字命中率 直球/口语/多轮题答案命中 expect_answer_contains 任一项的比例
-                 （期望词以 "re:" 开头时按正则匹配，数字类考点务必用正则，
-                   否则单字/短数字会命中更长的数词造成假阳性）
+    答案要点覆盖率：新题库使用 expect_answer_required / forbidden 逐点评分；
+                 旧题库的 expect_answer_contains 仍按兼容的 OR 语义统计 kw_hit，
+                 同时输出 answer_score 供更严格的评测使用。
 
 **刻意不接联网搜索**：引擎(engine.ask_stream)在知识库无命中时会走 Tavily 联网兜底，
 评测不接 —— 评测要量的是「知识库本身」的检索与作答质量，混进网络结果就不是这个数了。
@@ -103,6 +103,35 @@ def _kw_matched(answer: str, keywords: list[str]) -> list[str]:
     if not keywords:
         return []
     return [k for k in keywords if _match_one(answer, k)]
+
+
+def _score_answer(answer: str, item: dict) -> dict:
+    """按必答点/禁止点评分，同时兼容旧版 expect_answer_contains。"""
+    required = item.get("expect_answer_required")
+    forbidden = item.get("expect_answer_forbidden") or []
+    legacy = item.get("expect_answer_contains") or []
+    if required is None:
+        # 旧题库没有拆分必答点时保留原有 OR 判定，避免历史成绩口径突然变化。
+        matched = _kw_matched(answer, legacy)
+        return {
+            "matched": matched,
+            "missing": [],
+            "forbidden": _kw_matched(answer, forbidden),
+            "score": 1.0 if matched else (0.0 if legacy else None),
+            "passed": (bool(matched) if legacy else None) and not _kw_matched(answer, forbidden),
+        }
+    required = required or []
+    matched = _kw_matched(answer, required)
+    missing = [k for k in required if k not in matched]
+    forbidden_hit = _kw_matched(answer, forbidden)
+    score = (len(matched) / len(required)) if required else 1.0
+    return {
+        "matched": matched,
+        "missing": missing,
+        "forbidden": forbidden_hit,
+        "score": round(score, 4),
+        "passed": not missing and not forbidden_hit,
+    }
 
 
 # ---------- 单题跑分 ----------
@@ -229,8 +258,12 @@ def run_one(domain: str, item: dict) -> dict:
     else:
         refused_ok = None
 
-    matched = _kw_matched(answer, kw)
-    kw_hit = bool(matched) if kw else None
+    answer_eval = _score_answer(answer, item)
+    matched = answer_eval["matched"]
+    # 旧字段保持原含义；新题目使用 required/forbidden 的严格通过判定。
+    kw_hit = answer_eval["passed"] if item.get("expect_answer_required") is not None else (
+        bool(matched) if kw else None
+    )
 
     return {
         "id": item["id"],
@@ -247,6 +280,9 @@ def run_one(domain: str, item: dict) -> dict:
         "refused_ok": refused_ok,
         "kw_matched": matched,
         "kw_hit": kw_hit,
+        "answer_score": answer_eval["score"],
+        "answer_missing": answer_eval["missing"],
+        "answer_forbidden": answer_eval["forbidden"],
         "judge": final_judge,
         "selfcheck": selfcheck,
         "query_profile": state.get("query_profile") or {},
@@ -264,10 +300,12 @@ def aggregate(results: list[dict], total_by_type: dict[str, int] | None = None) 
 
     n = len(results)
 
-    # Hit Rate@5 / MRR：所有题都参与（含 absent — absent 题正常该是 0）
-    hit5_count = sum(1 for r in results if r["hit_at_5"])
-    recips = [1.0 / r["first_relevant_rank"] for r in results if r["first_relevant_rank"] > 0]
-    mrr = sum(recips) / n if n else 0.0
+    # 检索指标只统计知识库内题目；库外题单独看拒答质量，避免混淆两个目标。
+    kb_results = [r for r in results if r.get("type") != "absent"]
+    kb_n = len(kb_results)
+    hit5_count = sum(1 for r in kb_results if r["hit_at_5"])
+    recips = [1.0 / r["first_relevant_rank"] for r in kb_results if r["first_relevant_rank"] > 0]
+    mrr = sum(recips) / kb_n if kb_n else 0.0
 
     # 拒答正确率：只对 absent 题统计
     if total_by_type is None:
@@ -283,11 +321,17 @@ def aggregate(results: list[dict], total_by_type: dict[str, int] | None = None) 
     kw_total = len(kw_pool)
     kw_hit = sum(1 for r in kw_pool if r["kw_hit"])
     kw_rate = (kw_hit / kw_total) if kw_total else None
+    answer_scores = [r["answer_score"] for r in results
+                     if isinstance(r.get("answer_score"), (int, float))]
+    answer_pass_pool = [r for r in results if r.get("kw_hit") is not None]
+    answer_pass_rate = (sum(1 for r in answer_pass_pool if r["kw_hit"]) /
+                        len(answer_pass_pool)) if answer_pass_pool else None
 
     # 按类型分布
     by_type: dict[str, dict] = {}
     for r in results:
-        b = by_type.setdefault(r["type"], {"total": 0, "hit5": 0, "kw_hit": 0, "kw_total": 0})
+        b = by_type.setdefault(r["type"], {"total": 0, "hit5": 0, "kw_hit": 0, "kw_total": 0,
+                                             "answer_score_sum": 0.0, "answer_score_total": 0})
         b["total"] += 1
         if r["hit_at_5"]:
             b["hit5"] += 1
@@ -295,6 +339,9 @@ def aggregate(results: list[dict], total_by_type: dict[str, int] | None = None) 
             b["kw_total"] += 1
             if r["kw_hit"]:
                 b["kw_hit"] += 1
+        if isinstance(r.get("answer_score"), (int, float)):
+            b["answer_score_sum"] += r["answer_score"]
+            b["answer_score_total"] += 1
 
     # 循环次数分布
     loop_dist: dict[int, int] = {}
@@ -311,6 +358,7 @@ def aggregate(results: list[dict], total_by_type: dict[str, int] | None = None) 
     sc_total = len(sc_pool)
     sc_ok = sum(1 for r in sc_pool if r["selfcheck"].get("supported"))
     support_rate = (sc_ok / sc_total) if sc_total else None
+    sc_parse_errors = sum(1 for r in results if (r.get("selfcheck") or {}).get("parse_error"))
     # 平均置信度（对齐 PDF "答案置信度 >0.65" 的可验收口径）
     confs = [r["selfcheck"].get("confidence") for r in sc_pool
              if isinstance(r["selfcheck"].get("confidence"), (int, float))]
@@ -318,11 +366,15 @@ def aggregate(results: list[dict], total_by_type: dict[str, int] | None = None) 
 
     return {
         "total": n,
-        "hit_rate_at_5": round(hit5_count / n, 4) if n else 0.0,
+        "hit_rate_at_5": round(hit5_count / kb_n, 4) if kb_n else 0.0,
+        "kb_question_total": kb_n,
         "mrr": round(mrr, 4),
         "refusal_accuracy": round(refusal_acc, 4) if refusal_acc is not None else None,
         "kw_hit_rate": round(kw_rate, 4) if kw_rate is not None else None,
+        "answer_score": round(sum(answer_scores) / len(answer_scores), 4) if answer_scores else None,
+        "answer_pass_rate": round(answer_pass_rate, 4) if answer_pass_rate is not None else None,
         "support_rate": round(support_rate, 4) if support_rate is not None else None,
+        "selfcheck_parse_error_rate": round(sc_parse_errors / n, 4) if n else 0.0,
         "avg_confidence": round(avg_conf, 4) if avg_conf is not None else None,
         "avg_elapsed_ms": int(avg_ms),
         "by_type": by_type,

@@ -74,7 +74,7 @@
       <div v-if="evalRun && evalRun.status === 'done'" class="eval-cards">
         <div class="eval-card">
           <div class="eval-card-num">{{ pct(evalRun.hit_rate_at_5) }}</div>
-          <div class="eval-card-label">Hit Rate@5（检索命中率）</div>
+          <div class="eval-card-label">Hit Rate@5（库内题检索命中率）</div>
         </div>
         <div class="eval-card">
           <div class="eval-card-num">{{ num(evalRun.mrr) }}</div>
@@ -86,7 +86,11 @@
         </div>
         <div class="eval-card">
           <div class="eval-card-num">{{ pct(evalRun.kw_hit_rate) }}</div>
-          <div class="eval-card-label">答案关键词命中率</div>
+          <div class="eval-card-label">答案通过率（必答点/旧关键词）</div>
+        </div>
+        <div class="eval-card">
+          <div class="eval-card-num">{{ pct(evalRun.answer_score) }}</div>
+          <div class="eval-card-label">答案要点覆盖率</div>
         </div>
         <div class="eval-card">
           <div class="eval-card-num">{{ pct(evalRun.support_rate) }}</div>
@@ -95,6 +99,10 @@
         <div class="eval-card">
           <div class="eval-card-num">{{ num(evalRun.avg_confidence) }}</div>
           <div class="eval-card-label">平均答案置信度</div>
+        </div>
+        <div class="eval-card">
+          <div class="eval-card-num">{{ pct(evalRun.selfcheck_parse_error_rate) }}</div>
+          <div class="eval-card-label">自评解析失败率</div>
         </div>
         <div class="eval-card">
           <div class="eval-card-num">
@@ -126,7 +134,9 @@
                     {{ s.title }}（{{ s.source }}，score {{ Number(s.score).toFixed(2) }}）
                   </li>
                 </ul>
-                <p v-if="row.kw_matched.length"><b>命中关键词：</b>{{ row.kw_matched.join('、') }}</p>
+                <p v-if="row.kw_matched.length"><b>命中要点：</b>{{ row.kw_matched.join('、') }}</p>
+                <p v-if="row.answer_missing && row.answer_missing.length"><b>遗漏必答点：</b>{{ row.answer_missing.join('、') }}</p>
+                <p v-if="row.answer_forbidden && row.answer_forbidden.length" class="eval-selfcheck-warn"><b>命中禁止点：</b>{{ row.answer_forbidden.join('、') }}</p>
                 <p v-if="row.selfcheck && row.selfcheck.supported === false"><b>生成后自评：</b>
                   <span class="eval-selfcheck-warn">
                     资料支持不足（置信度 {{ row.selfcheck.confidence }}）{{ row.selfcheck.note ? '：' + row.selfcheck.note : '' }}
@@ -160,7 +170,7 @@
               </el-tag>
               <el-tag v-else-if="row.kw_hit === null" size="small" type="info">-</el-tag>
               <el-tag v-else size="small" :type="row.kw_hit ? 'success' : 'danger'">
-                {{ row.kw_hit ? '关键词命中' : '关键词缺失' }}
+                {{ row.kw_hit ? '评测通过' : '要点不足' }}
               </el-tag>
             </template>
           </el-table-column>
@@ -348,6 +358,7 @@ const renderTrend = () => {
       series('MRR×100', 'mrr'),
       series('拒答正确率', 'refusal_accuracy'),
       series('关键词命中率', 'kw_hit_rate'),
+      series('答案要点覆盖率', 'answer_score'),
       series('答案支持率', 'support_rate'),
     ],
   })

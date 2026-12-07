@@ -46,12 +46,16 @@ def _run_out(r: EvaluationRun) -> dict:
         "started_at": r.started_at.isoformat() if r.started_at else None,
         "finished_at": r.finished_at.isoformat() if r.finished_at else None,
         "total": r.total,
+        "kb_question_total": r.kb_question_total,
         "hit_rate_at_5": r.hit_rate_at_5,
         "mrr": r.mrr,
         "refusal_accuracy": r.refusal_accuracy,
         "kw_hit_rate": r.kw_hit_rate,
+        "answer_score": r.answer_score,
+        "answer_pass_rate": r.answer_pass_rate,
         "support_rate": r.support_rate,
         "avg_confidence": r.avg_confidence,
+        "selfcheck_parse_error_rate": r.selfcheck_parse_error_rate,
         "avg_elapsed_ms": r.avg_elapsed_ms,
         "by_type": r.by_type,
         "loop_dist": r.loop_dist,
@@ -79,6 +83,7 @@ def _worker(run_id: int, domain: str) -> None:
                     "hit_at_5": False, "first_relevant_rank": 0,
                     "refused": False, "refused_ok": None,
                     "kw_matched": [], "kw_hit": None,
+                    "answer_score": None, "answer_missing": [], "answer_forbidden": [],
                     "judge": {}, "selfcheck": {},
                     "attempts": 0, "elapsed_ms": 0,
                 }
@@ -94,6 +99,9 @@ def _worker(run_id: int, domain: str) -> None:
                 refused_ok=None if r["refused_ok"] is None else int(r["refused_ok"]),
                 kw_matched=r["kw_matched"],
                 kw_hit=None if r["kw_hit"] is None else int(r["kw_hit"]),
+                answer_score=r.get("answer_score"),
+                answer_missing=r.get("answer_missing") or [],
+                answer_forbidden=r.get("answer_forbidden") or [],
                 attempts=r["attempts"], elapsed_ms=r["elapsed_ms"],
             ))
             # 进度实时落库（前端轮询能看到 "8/20"）
@@ -108,12 +116,16 @@ def _worker(run_id: int, domain: str) -> None:
             run.status = "done"
             run.finished_at = datetime.now()
             run.total = agg["total"]
+            run.kb_question_total = agg.get("kb_question_total")
             run.hit_rate_at_5 = agg["hit_rate_at_5"]
             run.mrr = agg["mrr"]
             run.refusal_accuracy = agg["refusal_accuracy"]
             run.kw_hit_rate = agg["kw_hit_rate"]
+            run.answer_score = agg.get("answer_score")
+            run.answer_pass_rate = agg.get("answer_pass_rate")
             run.support_rate = agg.get("support_rate")
             run.avg_confidence = agg.get("avg_confidence")
+            run.selfcheck_parse_error_rate = agg.get("selfcheck_parse_error_rate")
             run.avg_elapsed_ms = agg["avg_elapsed_ms"]
             run.by_type = agg["by_type"]
             run.loop_dist = agg["loop_dist"]
@@ -202,6 +214,9 @@ async def run_detail(run_id: int, db: Session = Depends(get_db),
                 "refused_ok": None if d.refused_ok is None else bool(d.refused_ok),
                 "kw_matched": d.kw_matched or [],
                 "kw_hit": None if d.kw_hit is None else bool(d.kw_hit),
+                "answer_score": d.answer_score,
+                "answer_missing": d.answer_missing or [],
+                "answer_forbidden": d.answer_forbidden or [],
                 "attempts": d.attempts, "elapsed_ms": d.elapsed_ms,
             }
             for d in details

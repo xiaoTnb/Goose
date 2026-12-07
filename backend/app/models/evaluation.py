@@ -29,12 +29,16 @@ class EvaluationRun(Base):
     finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
     total: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    kb_question_total: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     hit_rate_at_5: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     mrr: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     refusal_accuracy: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     kw_hit_rate: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    answer_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    answer_pass_rate: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     support_rate: Mapped[Optional[float]] = mapped_column(Float, nullable=True)  # 生成后自评的支持率
     avg_confidence: Mapped[Optional[float]] = mapped_column(Float, nullable=True)  # 自评平均置信度
+    selfcheck_parse_error_rate: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     avg_elapsed_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
     by_type: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
@@ -66,5 +70,8 @@ class EvaluationDetail(Base):
     refused_ok: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     kw_matched: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     kw_hit: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    answer_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    answer_missing: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
+    answer_forbidden: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     attempts: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     elapsed_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)

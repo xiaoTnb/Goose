@@ -65,7 +65,14 @@ async def lifespan(app: FastAPI):
                 "ALTER TABLE messages ADD COLUMN selfcheck TEXT NULL",
                 "ALTER TABLE evaluation_runs ADD COLUMN support_rate FLOAT NULL",
                 "ALTER TABLE evaluation_runs ADD COLUMN avg_confidence FLOAT NULL",
+                "ALTER TABLE evaluation_runs ADD COLUMN kb_question_total INT NULL",
+                "ALTER TABLE evaluation_runs ADD COLUMN answer_score FLOAT NULL",
+                "ALTER TABLE evaluation_runs ADD COLUMN answer_pass_rate FLOAT NULL",
+                "ALTER TABLE evaluation_runs ADD COLUMN selfcheck_parse_error_rate FLOAT NULL",
                 "ALTER TABLE evaluation_details ADD COLUMN selfcheck JSON NULL",
+                "ALTER TABLE evaluation_details ADD COLUMN answer_score FLOAT NULL",
+                "ALTER TABLE evaluation_details ADD COLUMN answer_missing JSON NULL",
+                "ALTER TABLE evaluation_details ADD COLUMN answer_forbidden JSON NULL",
             ):
                 try:
                     conn.execute(text(ddl))

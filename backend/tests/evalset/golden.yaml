@@ -18,6 +18,8 @@
 #      等于没有判别力。要写就写带限定语的（如「粗蛋白」「产蛋期」「贝壳粉」）。
 #   4. 期望词必须能在 `domains/goose/knowledge/goose_knowledge.md` 里找到依据，
 #      不能按常识写 —— 评测量的是「知识库答得对不对」，不是「模型常识对不对」。
+#   5. 新题可用 expect_answer_required（全部必答）和 expect_answer_forbidden（全部不能出现）；
+#      未填写时继续兼容旧版 expect_answer_contains 的 OR 语义。
 
 # ----------- 1. 直球（5）-----------
 - id: 1
@@ -25,6 +27,8 @@
   question: "小鹅瘟怎么预防？"
   # 依据：KB「种鹅开产前接种小鹅瘟疫苗，使雏鹅获得母源抗体保护，雏鹅一日龄可注射小鹅瘟高免血清预防」
   expect_answer_contains: ["母源抗体", "疫苗", "高免血清", "免疫"]
+  expect_answer_required: ["小鹅瘟", "疫苗"]
+  expect_answer_forbidden: ["确诊为小鹅瘟"]
   expect_source_keywords: ["小鹅瘟", "鹅病防治"]
 
 - id: 2
@@ -66,6 +70,7 @@
   # 依据：KB 小鹅瘟段（十日龄内死亡率九成以上）+「保持垫料干燥是最好的预防」
   # 去掉「消毒」：日常防病段到处都有，没有判别力
   expect_answer_contains: ["小鹅瘟", "疫苗", "高免血清", "垫料"]
+  expect_answer_required: ["小鹅瘟", "疫苗", "垫料"]
   expect_source_keywords: ["鹅病防治", "雏鹅"]
 
 - id: 7

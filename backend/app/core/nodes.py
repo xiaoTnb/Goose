@@ -425,7 +425,7 @@ def selfcheck(state: dict, answer: str) -> dict:
 
     返回 {"supported": bool, "confidence": float, "missing": [str], "note": str}。
     config selfcheck.enable=false / 回答本身就是拒答 → 跳过，不花 LLM 调用。
-    解析失败退回 supported=True（宁可漏判，不误伤好答案、不触发无谓补检索）。
+    解析失败返回 unknown，不把模型输出异常误记为可信答案。
     """
     if not selfcheck_enabled(state, answer):
         return {}
@@ -453,8 +453,14 @@ def selfcheck(state: dict, answer: str) -> dict:
 
 
 def _parse_selfcheck(raw: str) -> dict:
-    """解析自评 JSON；失败退回 supported=True（不误伤）。"""
-    fallback = {"supported": True, "confidence": 0.0, "missing": [], "note": ""}
+    """解析自评 JSON；失败返回 unknown，并保留 parse_error 供评测统计。"""
+    fallback = {
+        "supported": None,
+        "confidence": None,
+        "missing": [],
+        "note": "自评结果解析失败",
+        "parse_error": True,
+    }
     try:
         m = re.search(r"\{.*?\}", raw, re.DOTALL)
         obj = json.loads(m.group(0) if m else raw)
@@ -466,6 +472,7 @@ def _parse_selfcheck(raw: str) -> dict:
             "confidence": float(obj.get("confidence", 0.0) or 0.0),
             "missing": [str(x) for x in missing],
             "note": str(obj.get("note") or "").strip(),
+            "parse_error": False,
         }
     except Exception:
         return fallback
