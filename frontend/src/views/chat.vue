@@ -331,7 +331,7 @@
             type="textarea"
             :rows="2"
             resize="none"
-            :placeholder="authState.user ? '请输入你的问题，可附带图片或文件…' : '请先登录后开始提问'"
+            :placeholder="authState.user ? '请输入你的问题，可附带图片或文件（支持 Ctrl+V 粘贴图片）…' : '请先登录后开始提问'"
             @keydown.enter.exact="handleSubmitKey"
             @keydown.shift.enter="onShiftEnter"
           />
@@ -360,7 +360,7 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, onMounted, watch } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { DataAnalysis, Collection, User, Lock, Picture, Paperclip, Document, Upload, VideoPause, Cpu } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import AppShell from '../components/AppShell.vue'
@@ -728,24 +728,55 @@ const MAX_IMAGE_COUNT = 4
 const MAX_FILE_MB = 10
 const MAX_VIDEO_MB = 200
 
-// ---- 图片选择：读成 data URL，后端 VL 模型直接吃 ----
-const onImagePick = (e) => {
-  const files = [...(e.target.files || [])]
-  e.target.value = ''   // 清掉选择状态，同一张图可重复选
+// ---- 图片选择/粘贴：读成 data URL，后端 VL 模型直接吃 ----
+const addImageFiles = (files) => {
   for (const file of files) {
     if (pendingImages.value.length >= MAX_IMAGE_COUNT) {
-      ElMessage.warning(`一次最多附 ${MAX_IMAGE_COUNT} 张图片，「${file.name}」未添加`)
+      ElMessage.warning(`一次最多附 ${MAX_IMAGE_COUNT} 张图片，「${file.name || '粘贴图片'}」未添加`)
       break
     }
     if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
-      ElMessage.warning(`「${file.name}」超过 ${MAX_IMAGE_MB}MB，未添加`)
+      ElMessage.warning(`「${file.name || '粘贴图片'}」超过 ${MAX_IMAGE_MB}MB，未添加`)
       continue
     }
+    const name = file.name || `粘贴图片-${Date.now()}.png`
     const reader = new FileReader()
-    reader.onload = () => pendingImages.value.push({ name: file.name, dataUrl: reader.result })
-    reader.onerror = () => ElMessage.error(`「${file.name}」读取失败`)
+    reader.onload = () => pendingImages.value.push({ name, dataUrl: reader.result })
+    reader.onerror = () => ElMessage.error(`「${name}」读取失败`)
     reader.readAsDataURL(file)
   }
+}
+
+const onImagePick = (e) => {
+  const files = [...(e.target.files || [])]
+  e.target.value = ''   // 清掉选择状态，同一张图可重复选
+  addImageFiles(files)
+}
+
+const onPaste = (e) => {
+  const items = [...(e.clipboardData?.items || [])]
+  const images = items
+    .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+    .map((item) => item.getAsFile())
+    .filter(Boolean)
+  if (!images.length) return
+  e.preventDefault()
+  addImageFiles(images)
+}
+
+// Element Plus 的输入框会在不同版本把 paste 事件挂在不同层级，
+// 直接给内部 textarea 绑定，确保从微信/截图工具复制的图片都能识别。
+let pasteTarget = null
+const bindPaste = () => {
+  const target = composerInput.value?.textarea
+  if (!target || target === pasteTarget) return
+  pasteTarget?.removeEventListener('paste', onPaste)
+  target.addEventListener('paste', onPaste)
+  pasteTarget = target
+}
+const unbindPaste = () => {
+  pasteTarget?.removeEventListener('paste', onPaste)
+  pasteTarget = null
 }
 
 const onVideoPick = async (e) => {
@@ -1212,7 +1243,15 @@ const onLoggedIn = async () => {
 onMounted(() => {
   refreshSessions()
   checkMe()   // 刷新后校验本地登录态（管理入口显隐依据）
+  nextTick(bindPaste)
 })
+
+watch(() => view.value, (v) => {
+  if (v === 'chat') nextTick(bindPaste)
+  else unbindPaste()
+})
+
+onBeforeUnmount(unbindPaste)
 
 // 登录态变化，两件事：
 //   ① 权限不够的视图退回对话（票失效被踢、admin 被降级等）
