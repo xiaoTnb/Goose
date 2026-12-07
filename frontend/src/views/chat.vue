@@ -188,8 +188,11 @@
                 附件：{{ message.attachments.map((a) => a.filename).join('、') }}
               </div>
             </div>
+            <div v-if="message.role === 'user'" class="msg-actions user-actions">
+              <span class="act-btn" @click="editMessage(index)">✎ 编辑并重发</span>
+            </div>
             <!-- 流式期间出纯文本（半截 markdown 渲染出来是碎片），done 后再渲染 -->
-            <div v-else class="bubble" :class="{ clarify: message.clarify, 'msg-error': message.error }">
+            <div v-if="message.role !== 'user'" class="bubble" :class="{ clarify: message.clarify, 'msg-error': message.error }">
               <div
                 v-if="message.done && message.content"
                 class="md"
@@ -880,6 +883,47 @@ const sendMessage = () => {
   pendingVideos.value = []
   pendingFiles.value = []
   runStream(payload)
+}
+
+// ---- 编辑已发送问题：回滚当前轮次，恢复文字和多模态附件到输入框 ----
+const editMessage = async (index) => {
+  if (isLoading.value) return
+  const userMsg = messages.value[index]
+  if (!userMsg || userMsg.role !== 'user') return
+  const stripTags = (s) => (s || '').replace(/^(\[图片×\d+\]\s*)?(\[视频×\d+\]\s*)?(\[附件：[^]]*\]\s*)*/, '')
+  const payload = userMsg.payload || {
+    message: stripTags(userMsg.content),
+    session_id: sessionId.value,
+    domain: 'goose',
+    images: userMsg.images || [],
+    videos: userMsg.videos || [],
+    attachments: userMsg.attachments || [],
+  }
+  let afterId = 0
+  for (let i = index - 1; i >= 0; i--) {
+    if (messages.value[i].id) { afterId = messages.value[i].id; break }
+  }
+  try {
+    await deleteMessages(sessionId.value, afterId)
+  } catch (err) {
+    ElMessage.error(`编辑失败，历史回滚未完成：${err.message}`)
+    return
+  }
+  messages.value.splice(index)
+  draft.value = payload.message || ''
+  pendingImages.value = (payload.images || []).map((src, i) => ({
+    name: `图片${i + 1}`,
+    dataUrl: src,
+  }))
+  pendingVideos.value = (payload.videos || []).map((video) => ({
+    ...video, loading: false, error: '',
+  }))
+  pendingFiles.value = (payload.attachments || []).map((file) => ({
+    ...file, loading: false, error: '', text: file.text || '',
+  }))
+  await nextTick()
+  composerInput.value?.textarea?.focus()
+  ElMessage.success('已恢复到输入框，可以修改后重新发送')
 }
 
 // ---- 当轮流的句柄与收尾态（runStream 闭包外的模块级引用，供 stopGeneration 用） ----
@@ -2444,6 +2488,10 @@ watch(() => authState.user, async (u, prev) => {
   flex-wrap: wrap;
   gap: 4px 12px;
   width: 100%;
+}
+
+.user-actions {
+  justify-content: flex-end;
 }
 
 .act-btn {
