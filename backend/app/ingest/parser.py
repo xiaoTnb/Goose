@@ -34,7 +34,8 @@ OCR_CACHE_VERSION = "qwen-vl-ocr-text-recognition-dpi150-v2"
 _OCR_CACHE_ROOT = _PROJECT_ROOT / "store" / "ocr_cache"
 
 
-def parse_to_text(file_path: str | Path, *, cached_ocr_only: bool = False) -> str:
+def parse_to_text(file_path: str | Path, *, cached_ocr_only: bool = False,
+                  on_progress=None) -> str:
     """统一入口：任意受支持文件 → 纯文本字符串。
 
     cached_ocr_only 用于网络/OCR 故障后的部分入库：只读取已经成功落盘的
@@ -47,7 +48,7 @@ def parse_to_text(file_path: str | Path, *, cached_ocr_only: bool = False) -> st
     if ext == ".docx":
         return _parse_docx(p)
     if ext == ".pdf":
-        return _parse_pdf(p, cached_ocr_only=cached_ocr_only)
+        return _parse_pdf(p, cached_ocr_only=cached_ocr_only, on_progress=on_progress)
     raise ValueError(f"不支持的文件类型: {ext}")
 
 
@@ -64,7 +65,7 @@ def _parse_docx(p: Path) -> str:
     return "\n".join(par.text for par in doc.paragraphs)
 
 
-def _parse_pdf(p: Path, *, cached_ocr_only: bool = False) -> str:
+def _parse_pdf(p: Path, *, cached_ocr_only: bool = False, on_progress=None) -> str:
     """PDF 优先提取文字层，仅把确认是扫描件的页并发交给 OCR。
 
     cached_ocr_only 为真时，未命中缓存的扫描页留空，适合将已成功识别的
@@ -75,6 +76,16 @@ def _parse_pdf(p: Path, *, cached_ocr_only: bool = False) -> str:
 
     reader = pypdf.PdfReader(str(p))
     pages = [""] * len(reader.pages)
+    total_pages = len(reader.pages)
+    processed_pages = 0
+
+    def report() -> None:
+        if on_progress:
+            try:
+                on_progress({"phase": "parse", "unit": "page", "processed": processed_pages,
+                             "total": total_pages})
+            except Exception:
+                pass
     pending: dict[int, Future[str]] = {}
     cache_dir = _ocr_cache_dir(p)
 
@@ -86,11 +97,15 @@ def _parse_pdf(p: Path, *, cached_ocr_only: bool = False) -> str:
             text = (page.extract_text() or "").strip()
             if not _is_likely_scanned(pdf, page_index, text, pymupdf):
                 pages[page_index] = text
+                processed_pages += 1
+                report()
                 continue
 
             cached = _read_cached_ocr_page(cache_dir, page_index)
             if cached is not None:
                 pages[page_index] = cached
+                processed_pages += 1
+                report()
                 continue
 
             if cached_ocr_only:
@@ -105,9 +120,13 @@ def _parse_pdf(p: Path, *, cached_ocr_only: bool = False) -> str:
             )
             if len(pending) >= OCR_CONCURRENCY:
                 _collect_first_ocr_result(pending, pages)
+                processed_pages += 1
+                report()
 
         while pending:
             _collect_first_ocr_result(pending, pages)
+            processed_pages += 1
+            report()
     return "\n\n".join(pages)
 
 

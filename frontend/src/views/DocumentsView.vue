@@ -131,6 +131,7 @@
           <div class="flow-track">
             <div class="flow-fill" :style="{ width: flow[d.id].pct + '%' }"></div>
           </div>
+          <div class="flow-percent">{{ Math.round(flow[d.id].pct) }}%</div>
           <p class="flow-note" :class="{ bad: !!flow[d.id].error }">{{ flow[d.id].note }}</p>
         </div>
 
@@ -226,8 +227,11 @@ const stopAllFlow = () => {
   flowTimeouts.clear()
 }
 
-const startFlow = (id) => {
-  flow.value[id] = { step: -1, pct: 2, note: '正在排队入库…', done: false, error: '' }
+const startFlow = (id, progress = null) => {
+  flow.value[id] = {
+    step: -1, pct: 2, note: '正在排队入库…', done: false, error: '',
+    progress: progress || null, recovered: !!progress,
+  }
   stopFlowTimer(id)
   flowTimers.set(id, setInterval(async () => {
     const st = flow.value[id]
@@ -237,8 +241,32 @@ const startFlow = (id) => {
       const stage = r.stage
       if (stage && STAGE_STEP[stage] !== undefined) {
         st.step = STAGE_STEP[stage]
-        st.pct = (STAGE_STEP[stage] + 1) * 25 - 8   // 一格一格走真实阶段，不做假细化
-        st.note = STAGE_NOTE[stage]
+        if (stage === 'parse' && r.progress?.unit === 'page' && Number(r.progress.total) > 0) {
+          st.progress = r.progress
+          const processed = Number(r.progress.processed || 0)
+          st.pct = Math.min(96, Math.max(2, Math.round(processed / Number(r.progress.total) * 100)))
+          st.note = `正在解析页面 ${processed}/${r.progress.total}`
+        } else if ((stage === 'chunk' || stage === 'embed') && r.progress?.unit === 'chunk' && Number(r.progress.total) > 0) {
+          st.progress = r.progress
+          const processed = Number(r.progress.processed || 0)
+          st.pct = stage === 'embed'
+            ? Math.min(96, 75 + Math.round(processed / Number(r.progress.total) * 20))
+            : 25 + Math.round(processed / Number(r.progress.total) * 20)
+          st.note = stage === 'embed'
+            ? `正在生成向量 ${processed}/${r.progress.total}`
+            : `正在处理知识块 ${processed}/${r.progress.total}`
+        } else {
+          st.pct = (STAGE_STEP[stage] + 1) * 25 - 8
+          st.note = STAGE_NOTE[stage]
+        }
+      } else if (st.recovered) {
+        // 页面切回来后没有原始请求 Promise，阶段清空意味着任务可能已经结束；
+        // 重新拉一次文档登记簿确认最终状态，不依赖旧页面的局部状态。
+        const latest = await fetchDocs(domain.value, statusFilter.value)
+        docs.value = latest.documents || []
+        const row = docs.value.find((item) => item.id === id)
+        if (row?.ingested) finishFlow(id, row.chunk_count)
+        else if (row?.error) finishFlow(id, 0, row.error)
       }
     } catch { /* 轮询失败静默：最终结果以入库请求响应为准 */ }
   }, 800))
@@ -268,12 +296,24 @@ const finishFlow = (id, chunkCount, err) => {
 onUnmounted(stopAllFlow)
 
 // ================= 数据加载 =================
-const loadDocs = async () => {
+const recoverIngestFlows = async () => {
+  const candidates = docs.value.filter((row) => !row.ingested && row.state === 'pending_ingest')
+  await Promise.all(candidates.map(async (row) => {
+    if (flow.value[row.id]) return
+    try {
+      const r = await fetchIngestStage(row.id)
+      if (r.stage || r.progress || row.ingest_progress) startFlow(row.id, r.progress || row.ingest_progress || null)
+    } catch { /* 页面恢复时的单条轮询失败不影响列表 */ }
+  }))
+}
+
+const loadDocs = async (recover = true) => {
   loading.value = true
   try {
     const r = await fetchDocs(domain.value, statusFilter.value)
     docs.value = r.documents || []
     if (typeof r.need_review === 'boolean') policy.need_review = r.need_review
+    if (recover) await recoverIngestFlows()
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
@@ -668,6 +708,14 @@ onMounted(() => {
   border-radius: 999px;
   background: linear-gradient(90deg, var(--accent-2), var(--accent));
   transition: width .34s linear;
+}
+
+.flow-percent {
+  margin-top: 6px;
+  text-align: right;
+  color: var(--accent);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .flow.failed .flow-fill {

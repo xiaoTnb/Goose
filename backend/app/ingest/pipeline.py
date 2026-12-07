@@ -64,6 +64,7 @@ def ingest_document(file_path: str | Path, domain: str = "goose",
                     status: str = "pending",
                     doc_id: str | None = None,
                     on_stage=None,
+                    on_progress=None,
                     cached_ocr_only: bool = False) -> dict:
     """解析→切块→向量化→入库。成功返回 {doc_id, chunks, source}。
 
@@ -74,6 +75,7 @@ def ingest_document(file_path: str | Path, domain: str = "goose",
             两边必须用同一个 id 才能对上登记簿）。不传则现场生成。
     on_stage：可选回调 fn(stage)，进入每个阶段时上报真实进度
               （parse / chunk / embed / write），供管理端轮询展示。
+    on_progress：可选回调 fn(progress)，上报页数/知识块/向量批次进度。
     cached_ocr_only：只用本地已有的 OCR 页缓存，不再调用远程 OCR。
     """
     def _stage(name: str) -> None:
@@ -85,7 +87,9 @@ def ingest_document(file_path: str | Path, domain: str = "goose",
 
     source = source_name or Path(file_path).name
     _stage("parse")
-    raw_text = parser.parse_to_text(file_path, cached_ocr_only=cached_ocr_only)  # ① 解析
+    raw_text = parser.parse_to_text(
+        file_path, cached_ocr_only=cached_ocr_only, on_progress=on_progress,
+    )  # ① 解析
     text, cleaning_stats = cleaner.clean_text(raw_text)   # ② 确定性清洗（不改写语义）
 
     _stage("chunk")
@@ -98,6 +102,13 @@ def ingest_document(file_path: str | Path, domain: str = "goose",
     chunks, duplicates_removed = cleaner.deduplicate_chunks(chunks)
     if not chunks:
         raise ValueError("文档没有可入库的正文内容（可能全是标题或空文）")
+
+    if on_progress:
+        try:
+            on_progress({"phase": "chunk", "unit": "chunk", "processed": len(chunks),
+                         "total": len(chunks)})
+        except Exception:
+            pass
 
     doc_id = doc_id or uuid.uuid4().hex              # 每次入库一个独立 doc_id
     created_at = datetime.now(timezone.utc).isoformat()
@@ -119,6 +130,12 @@ def ingest_document(file_path: str | Path, domain: str = "goose",
 
     _stage("embed")
     vectors = _embed(docs)                           # ⑤ 向量化
+    if on_progress:
+        try:
+            on_progress({"phase": "embed", "unit": "chunk", "processed": len(docs),
+                         "total": len(docs)})
+        except Exception:
+            pass
     _stage("write")
     _collection(domain, _client()).upsert(
         ids=ids, documents=docs, embeddings=vectors, metadatas=metas,

@@ -56,6 +56,9 @@ _UNSAFE_CHARS = re.compile(r'[\\/:*?"<>|]')
 # {文档行 id: "parse"|"chunk"|"embed"|"write"}，前端轮询 /{row_id}/ingest-stage 用。
 # 单进程部署够用；重启即清空，无副作用（进度条本就是一次性的）。
 _INGEST_STAGE: dict[int, str] = {}
+# 进程内实时进度：页面切换不影响后台任务，回来后可重新接管轮询。
+# 不落库是为了不改变当前入库事务；服务重启后以 documents 登记状态为准。
+_INGEST_PROGRESS: dict[int, dict] = {}
 
 
 def _doc_out(d: Document) -> dict:
@@ -79,6 +82,7 @@ def _doc_out(d: Document) -> dict:
         "error": d.error,
         "ingested_at": d.ingested_at.isoformat() if d.ingested_at else None,
         "created_at": d.created_at.isoformat() if d.created_at else None,
+        "ingest_progress": _INGEST_PROGRESS.get(d.id),
     }
 
 
@@ -159,11 +163,16 @@ async def _do_ingest(doc: Document, db: Session, domain: str,
     if not path.exists():
         raise HTTPException(status_code=422, detail=f"源文件不存在：{path.name}")
     _INGEST_STAGE[doc.id] = "parse"
+    _INGEST_PROGRESS[doc.id] = {"phase": "parse", "unit": "page", "processed": 0, "total": None}
     try:
+        def on_progress(progress: dict) -> None:
+            _INGEST_PROGRESS[doc.id] = dict(progress)
+
         result = await run_in_threadpool(
             pipeline.ingest_document, path, domain, doc.filename,
             "approved" if doc.searchable else "hidden", doc.doc_id,
             partial(_INGEST_STAGE.__setitem__, doc.id),
+            on_progress,
             cached_ocr_only=cached_ocr_only,
         )
     except ValueError as exc:
@@ -180,6 +189,7 @@ async def _do_ingest(doc: Document, db: Session, domain: str,
         raise HTTPException(status_code=500, detail=f"入库失败：{exc}")
     finally:
         _INGEST_STAGE.pop(doc.id, None)              # 无论成败与否，进度登记都要清
+        _INGEST_PROGRESS.pop(doc.id, None)
 
     doc.ingested = True
     doc.chunk_count = result["chunks"]
@@ -193,7 +203,7 @@ async def _do_ingest(doc: Document, db: Session, domain: str,
 @router.get("/{row_id}/ingest-stage")
 async def get_ingest_stage(row_id: int, _: User = Depends(require_admin)):
     """入库进度真值：正在进行中的文档返回当前阶段，不在跑则返回空。"""
-    return {"stage": _INGEST_STAGE.get(row_id)}
+    return {"stage": _INGEST_STAGE.get(row_id), "progress": _INGEST_PROGRESS.get(row_id)}
 
 
 # ============ 域级策略（审核开关）============
