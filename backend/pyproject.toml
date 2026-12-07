@@ -14,6 +14,7 @@ dependencies = [
     "pyjwt>=2.9",
     "swagger-ui-bundle>=1.1.0",
     "python-multipart>=0.0.9",  # FastAPI 文件上传（聊天附件）需要
+    "PyYAML>=6.0",              # 领域配置与知识图谱种子数据
 ]
 
 [project.optional-dependencies]
@@ -22,6 +23,10 @@ llm = [
     "dashscope>=1.20",
     "jieba>=0.42",        # 中文分词：混合检索 BM25 通道用
     "rank_bm25>=0.2.2",   # 纯 Python BM25：与向量召回做 RRF 融合
+    "networkx>=3.4",      # 开发环境知识图谱计算与 Louvain 社区检测
+]
+graph = [
+    "neo4j>=5.26",        # 生产知识图谱适配器（provider=neo4j 时安装）
 ]
 doc = [
     "pypdf>=5.0",

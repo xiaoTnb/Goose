@@ -95,7 +95,7 @@ async def ask_stream(domain: str, query: str, session_id: str,
                      attachments: list | None = None) -> AsyncIterator[dict]
   domain      : "goose" | "student"
   query       : 用户原话（质检锚定它，不锚定改写后）
-  history     : 前几轮 [{"q":..,"a":..}]，最多 5 轮（指代消解 + 生成上下文）
+  history     : 前几轮 [{"q":..,"a":..}]，最多 5 轮（Query 理解 + 生成上下文）
   images      : 图片 data URL / 公网 URL 列表；VL 模型转写成文字问题后走文本管线
   attachments : 当轮附件 [{"filename","text"}]；不入知识库只拼进生成上下文
 ```

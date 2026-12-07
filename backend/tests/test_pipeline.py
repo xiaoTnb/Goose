@@ -97,3 +97,20 @@ def test_review_非法状态报错(fake_embed, sample_md, clean_goose_kb):
     r = pl.ingest_document(sample_md)
     with _pt.raises(ValueError):
         pl.review_document(r["doc_id"], "bogus")
+
+
+def test_格式差异重复块_稳定去重并返回统计(fake_embed, tmp_path, clean_goose_kb):
+    p = tmp_path / "format-duplicates.md"
+    p.write_text(
+        "# 第一处\n\nＡ型流感 风险高。\n\n# 第二处\n\nA型流感\t风险高。\n",
+        encoding="utf-8",
+    )
+
+    result = pl.ingest_document(p)
+
+    assert result["chunks"] == 1
+    assert result["cleaning"]["chunks_before_dedup"] == 2
+    assert result["cleaning"]["chunks_after_dedup"] == 1
+    assert result["cleaning"]["duplicates_removed"] == 1
+    preview = pl.get_preview(result["doc_id"])
+    assert preview["chunks"][0]["text"] == "Ａ型流感 风险高。"

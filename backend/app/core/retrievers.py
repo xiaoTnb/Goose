@@ -6,14 +6,15 @@
 
 两种模式（config retrieve.mode 决定，nodes.retrieve 分发）：
   vector : 纯向量余弦（原行为，acceptance.py 依赖它）
-  hybrid : 向量 + BM25（jieba 分词）双路召回 → RRF 融合
-           向量补语义、BM25 补关键词/专有名词，校园库量级毫秒级。
+  hybrid : 向量 + BM25（jieba 分词）+ 可选知识图谱多路召回 → RRF 融合
+           向量补语义、BM25 补关键词/专有名词、图谱补实体关系证据。
 """
 from __future__ import annotations
 
 import re
 
 from app.core.model_config import resolve_model
+from app.core.knowledge_graph import search_graph
 from app.domains.config import load_domain
 from app.ingest.pipeline import _client, _collection, _embed
 
@@ -194,9 +195,25 @@ def rrf_fuse(channel_a: list[dict], channel_b: list[dict], top_k: int) -> list[d
     return [{**it, "score": round(it["score"], 4)} for it in ranked[:top_k]]
 
 
+def rrf_fuse_many(channels: list[list[dict]], top_k: int) -> list[dict]:
+    """多通道 RRF；向量、BM25、图谱均使用同一排名融合契约。"""
+    fused: dict[str, dict] = {}
+    for channel in channels:
+        for rank, item in enumerate(channel):
+            key = item["text"]
+            entry = fused.setdefault(key, {**item, "score": 0.0})
+            entry["score"] += 1.0 / (RRF_K + rank + 1)
+            names = entry.setdefault("channels", [])
+            channel_name = item.get("channel", "text")
+            if channel_name not in names:
+                names.append(channel_name)
+    ranked = sorted(fused.values(), key=lambda item: item["score"], reverse=True)
+    return [{**item, "score": round(item["score"], 4)} for item in ranked[:top_k]]
+
+
 def hybrid_retrieve(query: str, domain: str = "goose", top_k: int = 3,
                     status: str = "approved") -> list[dict]:
-    """混合检索：向量（带 min_score 门禁）+ BM25 双路 → RRF 融合取 top_k。
+    """混合检索：向量、BM25、可选知识图谱多路召回 → RRF 融合取 top_k。
 
     向量分低于 min_score 的块不进向量通道，但可能经 BM25 通道回来 ——
     这正是混合检索的价值：专有名词/编号类 query 向量分往往压线，
@@ -209,7 +226,12 @@ def hybrid_retrieve(query: str, domain: str = "goose", top_k: int = 3,
     vec_hits = retrieve(query, domain=domain, top_k=top_k,
                         status=status, min_score=min_score)
     bm_hits = bm25_retrieve(query, domain=domain, top_k=top_k, status=status)
-    return rrf_fuse(vec_hits, bm_hits, top_k)
+    graph_hits = search_graph(query, domain=domain, top_k=top_k)
+    for item in vec_hits:
+        item.setdefault("channel", "vector")
+    for item in bm_hits:
+        item.setdefault("channel", "bm25")
+    return rrf_fuse_many([vec_hits, bm_hits, graph_hits], top_k)
 
 
 def rerank_hits(query: str, hits: list[dict], domain: str, top_n: int) -> list[dict]:

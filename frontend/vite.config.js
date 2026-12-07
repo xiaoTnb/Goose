@@ -2,7 +2,8 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 // 开发期把 /api 转发到本地后端，前端不需要写后端域名
-const apiProxyTarget = process.env.GEOAGENT_API_PROXY_TARGET || 'http://127.0.0.1:8001'
+// 后端开发服务默认监听 8000；如需其他端口可通过 GEOAGENT_API_PROXY_TARGET 覆盖。
+const apiProxyTarget = process.env.GEOAGENT_API_PROXY_TARGET || 'http://127.0.0.1:8000'
 
 export default defineConfig({
   plugins: [vue()],

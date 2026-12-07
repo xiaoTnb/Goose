@@ -1,7 +1,7 @@
 """黄金集评测逻辑 — 归属 M6+评测。
 
 同步跑（与 engine 流水线对齐，但不吐 SSE）。
-- 对每题：vision 转写（有图）/ 指代消解（有历史）→ 检索 → 判定（未过则改写重试）→ 生成
+- 对每题：vision 转写（有图）→ Query 理解 → 检索 → 判定（未过则改写重试）→ 生成
 - 不强制吃 chunks 上限：candidates 条宽召回，再走 rerank
 - 计算四个指标：
     Hit Rate@5   top5 召回里出现至少一块标题含 expect_source_keywords
@@ -145,7 +145,7 @@ def _collect_answer(generator) -> str:
 def run_one(domain: str, item: dict) -> dict:
     """跑单道题，返回评测明细 dict。
 
-    流程与 engine.ask_stream 等价：vision/contextualize → retrieve → judge → 改写重试 → generate
+    流程与 engine.ask_stream 等价：vision/query_understand → retrieve → judge → 改写重试 → generate
     不同点：不吐 SSE、不发 done/error 事件、直接拼完整 answer。
     """
     question = item["question"]
@@ -165,7 +165,7 @@ def run_one(domain: str, item: dict) -> dict:
         "last_clarified": False,
     }
     state.update(nodes.vision_transcribe(state))
-    state.update(nodes.contextualize(state))
+    state.update(nodes.query_understand(state))
 
     final_judge: dict = {}
     for _ in range(max_rw + 1):
@@ -249,6 +249,7 @@ def run_one(domain: str, item: dict) -> dict:
         "kw_hit": kw_hit,
         "judge": final_judge,
         "selfcheck": selfcheck,
+        "query_profile": state.get("query_profile") or {},
         "attempts": state.get("attempts", 0),
         "elapsed_ms": elapsed_ms,
     }

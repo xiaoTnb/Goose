@@ -197,8 +197,7 @@
 </template>
 
 <script setup>
-// 模型设置 — admin 专属。只暴露「判官 judge / 生成 generate」两个节点，
-// 换千问模型，保存即下次提问生效（后端先做连通性测试，失败不落库）。
+// 模型设置 — admin 专属。所有会调用模型的节点都可独立配置，保存后下次提问生效。
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Finished, MagicStick, CircleCheck, Picture, Sort } from '@element-plus/icons-vue'
@@ -210,10 +209,11 @@ const domains = [
   { key: 'goose', label: '鹅养殖' },
   { key: 'student', label: '学生事务' },
 ]
-// 五个节点全部暴露。历史教训：这里曾经只有 judge/generate，
+// 全部节点均暴露。历史教训：这里曾经只有 judge/generate，
 // 于是 selfcheck 在后台完全看不到、也就没人去改它 —— 它欠费时整条问答直接挂，
 // 报错却指向"LLM 调用失败"，排查了很久。所有可配节点都必须在这里。
 const nodeDefs = [
+  { node: 'query_understand', title: 'Query理解节点', desc: '补全问题、识别意图并抽取领域结构化要素', icon: Finished },
   { node: 'judge', title: '判官节点', desc: '检索后判断资料能否回答用户问题、给命中块打分把关', icon: Finished },
   { node: 'generate', title: '生成节点', desc: '依据检索到的资料生成最终回答（直接决定回答质量）', icon: MagicStick },
   { node: 'selfcheck', title: '自评节点', desc: '生成后核查答案是否被资料支持，不达标会提示「部分回答」', icon: CircleCheck },
@@ -250,7 +250,7 @@ const nodeCX = (i) => nodeX(i) + NODE_W / 2
 const flowNodes = [
   { key: 'ask', title: '用户提问', note: '文字/图片/附件' },
   { key: 'vision', title: '多模态转写', node: 'vision' },
-  { key: 'ctx', title: '指代消解', note: '仅有多轮历史时' },
+  { key: 'query', title: 'Query理解', node: 'query_understand' },
   { key: 'retr', title: '混合检索', node: 'rerank' },
   { key: 'judge', title: '判官判定', node: 'judge' },
   { key: 'web', title: '联网兜底', note: '库内无命中时', side: true },

@@ -349,6 +349,16 @@ async def _bridge(domain: str, message: str, session_id: str, db: Session,
             detail = f"『{q}』命中 {len(ev.get('hits') or [])} 条"
             if oq and q and oq != q:
                 detail += f"（问法优化：{oq} → {q}）"
+            profile = ev.get("query_profile") or {}
+            extracted = []
+            if profile.get("intent"):
+                extracted.append(f"意图={profile['intent']}")
+            if profile.get("symptoms"):
+                extracted.append("症状=" + "、".join(map(str, profile["symptoms"][:4])))
+            if profile.get("risk_factors"):
+                extracted.append("风险=" + "、".join(map(str, profile["risk_factors"][:3])))
+            if extracted:
+                detail += "；Query提取：" + "，".join(extracted)
             if ev.get("attachments_used"):
                 detail += "；带附件，跳过质检直接回答"
             _step(steps, "检索", detail)

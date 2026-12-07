@@ -7,7 +7,7 @@
     updated_by        INT       NULL      -- user_id（admin）
     updated_at        DATETIME  NULL
 
-节点枚举：judge | generate | selfcheck | vision | rerank
+节点枚举：query_understand | judge | generate | selfcheck | vision | rerank
 域枚举：goose | student（从 config.yaml 读取）
 """
 from datetime import datetime

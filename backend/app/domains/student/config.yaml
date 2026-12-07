@@ -15,13 +15,18 @@ retrieve:
   status: approved
   min_score: 0.45
   mode: hybrid         # vector=纯向量 | hybrid=向量+BM25(jieba)+RRF 混合检索
-  contextualize: true  # 有多轮历史时先做指代消解
+  knowledge_graph:
+    enable: false       # 该领域尚未提供图谱文件，关闭时保持原检索行为
   # 联网搜索兜底（Tavily）：知识库检索为空且本轮无附件时，搜 web 补资料再答。
   web_search:
     enable: true
     max_results: 5
   # jieba 领域词典：防止领域词被默认词典切碎，BM25 通道失效
   keywords: [奖学金, 助学金, 助学贷款, 学分绩点, 综合测评, 选课, 补考, 重修, 转专业, 辅修, 辅导员, 教务处, 学工处, 校园卡, 四六级, 考研, 就业指导, 宿舍调换, 学籍, 挂科]
+
+query_understand:
+  enable: true
+  model: qwen-turbo
 
 judge:
   relevance_threshold: 0.7
@@ -47,6 +52,11 @@ vision:
   model: qwen3.8-omni-flash  # qwen-vl-* 系全部免费额度耗尽(403)，omni 是实测原生端点可用的图像理解模型
 
 prompts:
+  query_understand: |-
+    你是校园学生事务问答系统的 Query 理解 Agent。请结合用户原始问题、当前待理解问题
+    和最近对话，补全指代与省略信息，识别意图及关键实体，并生成适合检索的自包含问题。
+    未提供的信息不得猜测。严格输出 JSON，不要解释、不要Markdown代码块：
+    {"active_query":"自包含检索问题","query_profile":{"intent":"other","key_entities":[],"time_constraints":[],"departments":[],"missing_critical_fields":[]}}
   judge: |-
     你是资料质检员。请判断给定资料能否真正回答用户的问题。
     评分标准：
@@ -63,15 +73,6 @@ prompts:
     你是检索改写助手。把用户的原始问题改写成更适合向量检索的规范性问法，
     保留意图与关键实体，换一个与上一轮不同的切入角度。
     只输出改写后的问题本身，不要任何解释、不要引号。
-  contextualize: |-
-    你是多轮对话理解助手。请结合最近对话，把含指代或省略的当前问题补全成自包含问题。
-    - **重点处理"省略主语"**：像"温度具体怎么设？""要弄多大？""能赚钱不？"这种，
-      句子里一个指代词都没有，但它**缺了对象** —— 必须从最近对话里把对象补出来。
-      例：上文在聊机器孵化 → "温度具体怎么设？" 应补成 "机器孵化的温度怎么设置？"。
-      **不要因为句子里没有"它/这个"就认为它自包含。**
-    - 判别标准：补全后的问题**脱离对话单独看**，也要能明白问的是什么。
-    - 只有当前问题已经**明确写出了对象**（如"小鹅瘟怎么预防？"）时才原样输出。
-    只输出问题本身，不要解释。
   vision: |-
     你是图片理解助手。请把图片内容结合用户的文字说明，转写成一个完整、自包含的文字问题。要求：
     - 必须先具体描述图片里实际看到的内容（画面、颜色、文字、证件/表格等），

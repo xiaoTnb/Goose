@@ -15,7 +15,7 @@ import chromadb
 from dotenv import load_dotenv
 
 from app.domains.config import load_domain
-from app.ingest import chunker, parser
+from app.ingest import chunker, cleaner, parser
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _VECTOR_DIR = _PROJECT_ROOT / "store"             # ChromaDB 本地持久化目录
@@ -85,17 +85,17 @@ def ingest_document(file_path: str | Path, domain: str = "goose",
 
     source = source_name or Path(file_path).name
     _stage("parse")
-    text = parser.parse_to_text(file_path, cached_ocr_only=cached_ocr_only)  # ① 解析
+    raw_text = parser.parse_to_text(file_path, cached_ocr_only=cached_ocr_only)  # ① 解析
+    text, cleaning_stats = cleaner.clean_text(raw_text)   # ② 确定性清洗（不改写语义）
 
     _stage("chunk")
     cfg = load_domain(domain)                       # 切块参数同样来自 config
     c = cfg["chunk"]
-    chunks = chunker.chunk_text(text, max_chars=c["max_chars"], overlap=c["overlap"])  # ② 切块
-    # ③ 去重：文档里常有重复正文（封面/目录/模板套话），同文本块会算出相同 md5 id，
-    #     触发 upsert DuplicateIDError。重复块对检索零增益，按 text 去重（保序）。
-    seen: set[str] = set()
-    deduped = [c for c in chunks if not (c["text"] in seen or seen.add(c["text"]))]
-    chunks = deduped
+    chunks = chunker.chunk_text(text, max_chars=c["max_chars"], overlap=c["overlap"])  # ③ 切块
+    chunks_before_dedup = len(chunks)
+    # ④ 去重：用格式规范化副本比对，识别全/半角、零宽字符和空白差异；
+    #    实际入库仍保留首次出现块的原文及顺序，不做高风险的模糊语义去重。
+    chunks, duplicates_removed = cleaner.deduplicate_chunks(chunks)
     if not chunks:
         raise ValueError("文档没有可入库的正文内容（可能全是标题或空文）")
 
@@ -118,12 +118,22 @@ def ingest_document(file_path: str | Path, domain: str = "goose",
         })
 
     _stage("embed")
-    vectors = _embed(docs)                           # ③ 向量化
+    vectors = _embed(docs)                           # ⑤ 向量化
     _stage("write")
     _collection(domain, _client()).upsert(
         ids=ids, documents=docs, embeddings=vectors, metadatas=metas,
     )
-    return {"doc_id": doc_id, "chunks": len(chunks), "source": source}
+    return {
+        "doc_id": doc_id,
+        "chunks": len(chunks),
+        "source": source,
+        "cleaning": {
+            **cleaning_stats,
+            "chunks_before_dedup": chunks_before_dedup,
+            "chunks_after_dedup": len(chunks),
+            "duplicates_removed": duplicates_removed,
+        },
+    }
 
 
 def list_documents(domain: str = "goose", status: str | None = None) -> list:

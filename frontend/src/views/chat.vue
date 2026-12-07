@@ -990,6 +990,7 @@ const runStream = (payload) => {
           // 本轮是否走了联网兜底：优先信后端的显式标记，退化为"来源里带 web"
           last.webUsed = data.web_used === true || (data.sources || []).some((s) => s.origin === 'web')
           if (data.selfcheck) last.selfcheck = data.selfcheck
+          last.queryProfile = data.query_profile || {}
           last.done = true
           last.pending = false
           last.thinkingCollapsed = true

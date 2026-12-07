@@ -31,3 +31,34 @@ def test_超长段落按句切块_且块间有重叠():
 
 def test_全部是标题_返回空():
     assert chunk_text("# 只有标题\n# 没有正文\n") == []
+
+
+def test_段落聚合后严格不超过上限():
+    """保留重叠时也不能把 550 字的新段撑成 600 字以上。"""
+    text = "甲" * 100 + "\n\n" + "乙" * 550
+    r = chunk_text(text, max_chars=600, overlap=80)
+    assert [len(c["text"]) for c in r] == [100, 600]
+    assert all(len(c["text"]) <= 600 for c in r)
+
+
+def test_超长段落不会重复输出之前的正文():
+    short = "前文。" * 20
+    long = "长句。" * 300
+    r = chunk_text(short + "\n\n" + long, max_chars=600, overlap=80)
+    assert sum(c["text"] == short for c in r) == 1
+    assert all(len(c["text"]) <= 600 for c in r)
+
+
+def test_识别常见纯文本章节标题():
+    text = "1.1.2 面向领域的语义分块策略\n正文内容。\n\n第二章 疫病知识库\n另一段正文。"
+    r = chunk_text(text)
+    assert [c["title"] for c in r] == ["1.1.2 面向领域的语义分块策略", "第二章 疫病知识库"]
+
+
+def test_非法分块参数会被拒绝():
+    import pytest
+
+    with pytest.raises(ValueError):
+        chunk_text("正文", max_chars=0, overlap=0)
+    with pytest.raises(ValueError):
+        chunk_text("正文", max_chars=100, overlap=100)

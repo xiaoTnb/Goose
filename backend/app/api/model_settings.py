@@ -32,12 +32,12 @@ router = APIRouter(prefix="/api/admin/settings", tags=["模型配置"])
 
 
 # 全部可配节点（与 core/model_config._DEFAULTS 的键保持一致）
-ALL_NODES = ("judge", "generate", "selfcheck", "vision", "rerank")
+ALL_NODES = ("query_understand", "judge", "generate", "selfcheck", "vision", "rerank")
 
 
 class ModelBody(BaseModel):
     domain: str = Field(..., description="领域名")
-    node: str = Field(..., pattern="^(judge|generate|selfcheck|vision|rerank)$", description="节点名")
+    node: str = Field(..., pattern="^(query_understand|judge|generate|selfcheck|vision|rerank)$", description="节点名")
     model_name: str = Field(..., min_length=1, max_length=64, description="模型名")
     temperature: float = Field(default=0.7, ge=0.0, le=2.0, description="创造性")
 
@@ -80,6 +80,8 @@ def _test_model(model_name: str) -> bool:
 # 改这份清单前务必用原生端点逐个跑连通性。额度按模型独立计量、会随时间失效 ——
 # 2026-09 时 qwen-max / qwen-vl-plus / qwen2.5-* 就已全部欠费或无权。
 MODEL_OPTIONS: dict[str, list[str]] = {
+    # Query 理解：结构化 JSON 抽取，与判官同用稳定、低成本文本模型
+    "query_understand": ["qwen-turbo", "qwen-plus", "deepseek-v4-flash-0731", "deepseek-v4-flash"],
     # 质检：每次提问都调，用便宜档
     "judge": ["qwen-turbo", "qwen-plus", "deepseek-v4-flash-0731", "deepseek-v4-flash"],
     # 主生成：回答质量的主要来源，默认给质量档
@@ -113,7 +115,7 @@ async def get_models(domain: str, db: Session = Depends(get_db),
                      _: User = Depends(require_admin)):
     """读各节点生效值 + 来源（db/yaml/default）。"""
     result = []
-    # 五个节点全返回：selfcheck/vision 曾经不在这里，后台看不到 → 没人去改，
+    # 全部节点都返回：节点若在后台不可见，模型失效时将很难定位与切换。
     # 模型欠费时整条问答直接挂。必须都在。
     for node in ALL_NODES:
         row = db.get(NodeModelSetting, (domain, node))

@@ -6,7 +6,8 @@ core 铁律：不 import fastapi；不硬编码领域词 —— 模型/阈值/�
 
 节点清单（M3+ 升级版）：
   vision_transcribe : 图片 → 文字问题（多模态入口，无图不动）
-  contextualize     : 多轮指代消解（"它/这个"→ 自包含问法，无历史不动）
+  query_understand  : Query 理解（指代消解 + 意图识别 + 结构化要素抽取）
+  contextualize     : 旧版多轮指代消解（保留兼容，不再由主流程调用）
   retrieve          : 找资料（config retrieve.mode 分发 vector/hybrid）
   evaluate          : 质检（整体双指标 + 逐条评分 + 模糊问题识别）
   rewrite           : 带失败史改写
@@ -49,6 +50,9 @@ class EngineState(TypedDict, total=False):
     last_fail: Optional[str]    # 上次为啥不通过（喂给 rewrite）
     vision_used: Optional[bool] # 本轮是否用了 VL 转写
     contextualized: Optional[bool]  # 本轮是否做了指代消解
+    query_profile: Optional[dict]   # Query 理解提取的领域结构化要素
+    query_understood: Optional[bool]  # Query 理解是否成功得到合法 JSON
+    query_understand_error: Optional[str]  # Query 理解降级原因（不阻断主流程）
     web_used: Optional[bool]    # 本轮是否用了联网搜索兜底（来源走网络）
 
 
@@ -89,43 +93,115 @@ def vision_transcribe(state: dict) -> dict:
     }
 
 
-def contextualize(state: dict) -> dict:
-    """多轮指代消解：有历史时把"它怎么样"补全成自包含问法，喂给检索。
+def query_understand(state: dict) -> dict:
+    """统一 Query 理解：补全问题并抽取可复用的结构化领域要素。
 
-    query 原话不动（judge 仍锚定它）；只改 active_query。
-    无历史 / 配置关闭时直接跳过，不花 LLM 调用。
+    输入优先采用 vision_transcribe 产出的 active_query，并结合最近对话完成
+    指代消解。输出的 active_query 专供检索；query_profile 留给判官、生成、
+    后续风险分级与检测分流。模型或 JSON 解析失败时安全退回原问法，不阻断问答。
     """
+    cfg = load_domain(state["domain"])
+    qu_cfg = cfg.get("query_understand") or {}
+    if not qu_cfg.get("enable", True):
+        return {}
+
+    base_query = (state.get("active_query") or state.get("query") or "").strip()
+    history = state.get("history") or []
+    hist_text = "\n".join(
+        f"问：{h.get('q', '')}\n答：{h.get('a', '')}" for h in history[-5:]
+    ) or "（无历史对话）"
+    prompt = (cfg.get("prompts") or {}).get("query_understand")
+    if not prompt:
+        return {
+            "active_query": base_query,
+            "query_profile": {},
+            "query_understood": False,
+            "query_understand_error": "缺少 query_understand 提示词",
+        }
+
+    try:
+        raw = call_llm(
+            system=prompt,
+            user=(
+                f"用户原始问题：{state.get('query', '')}\n\n"
+                f"当前待理解问题：{base_query}\n\n"
+                f"最近对话：\n{hist_text}\n\n"
+                "请输出 Query 理解 JSON："
+            ),
+            model=resolve_model(state["domain"], "query_understand"),
+            thinking=False,
+            temperature=0.0,
+        )
+        parsed = _parse_query_understanding(raw, base_query)
+    except Exception as exc:  # Query 理解是增强节点，失败时不能拖垮主问答
+        return {
+            "active_query": base_query,
+            "query_profile": {},
+            "query_understood": False,
+            "query_understand_error": str(exc)[:200],
+        }
+
+    return {
+        "active_query": parsed["active_query"],
+        "query_profile": parsed["query_profile"],
+        "query_understood": parsed["ok"],
+        **({"query_understand_error": parsed["error"]} if parsed["error"] else {}),
+    }
+
+
+def _parse_query_understanding(raw: str, fallback_query: str) -> dict:
+    """解析包含嵌套 query_profile 的 JSON；失败则保留原检索问法。"""
+    try:
+        cleaned = (raw or "").strip()
+        if cleaned.startswith("```"):
+            cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.IGNORECASE)
+        start = cleaned.find("{")
+        if start < 0:
+            raise ValueError("未找到 JSON 对象")
+        obj, _ = json.JSONDecoder().raw_decode(cleaned[start:])
+        if not isinstance(obj, dict):
+            raise ValueError("Query 理解结果不是对象")
+        active_query = str(
+            obj.get("active_query") or obj.get("normalized_query") or fallback_query
+        ).strip()
+        profile = obj.get("query_profile") or {}
+        if not isinstance(profile, dict):
+            raise ValueError("query_profile 不是对象")
+        return {
+            "active_query": active_query or fallback_query,
+            "query_profile": profile,
+            "ok": True,
+            "error": "",
+        }
+    except Exception as exc:
+        return {
+            "active_query": fallback_query,
+            "query_profile": {},
+            "ok": False,
+            "error": str(exc)[:200],
+        }
+
+
+def contextualize(state: dict) -> dict:
+    """旧版兼容入口；主流程已由 query_understand 统一完成指代消解。"""
     # 看图节点已经把可见症状与用户意图组成自包含检索词；若再按原始文字
     # 做多轮补全，会丢掉“瘫卧/眼睑/分泌物”等关键信号，导致召回跑偏。
     if state.get("vision_used"):
         return {}
 
-    cfg = load_domain(state["domain"])
-    if not cfg.get("retrieve", {}).get("contextualize", True):
-        return {}
     history = state.get("history") or []
     if not history:
         return {}
-
-    prompt = cfg["prompts"]["contextualize"]
-    hist_text = "\n".join(f"问：{h.get('q', '')}\n答：{h.get('a', '')}" for h in history[-5:])
-
-    new_query = call_llm(
-        system=prompt,
-        user=f"最近对话：\n{hist_text}\n\n当前问题：{state['query']}\n\n请输出补全后的自包含问题：",
-        model=resolve_model(state["domain"], "judge"),      # 借 flash 档，快
-        thinking=False,
-        temperature=0.3,
-    ).strip().strip('"')
-
-    if not new_query or new_query == state["query"]:
+    understood = query_understand(state)
+    new_query = understood.get("active_query")
+    if not new_query or new_query == (state.get("active_query") or state["query"]):
         return {}
     return {"active_query": new_query, "contextualized": True}
 
 
 def retrieve(state: dict) -> dict:
     """找资料：用当轮问法 active_query 召回 approved 的 top_k 块。
-    config retrieve.mode 分发：vector（纯向量）/ hybrid（向量+BM25+RRF）。
+    config retrieve.mode 分发：vector（纯向量）/ hybrid（向量+BM25+可选图谱+RRF）。
     rerank 开启时先宽召回（candidates 条）→ gte-rerank 精排 → 取 top_k。
     """
     cfg = load_domain(state["domain"])
@@ -168,9 +244,16 @@ def evaluate(state: dict) -> dict:
     max_mats = j.get("max_materials", 6)
     materials = "\n\n".join(f"[{i+1}] {h['text']}" for i, h in enumerate(hits[:max_mats]))
 
+    active_query = state.get("active_query") or state["query"]
+    profile = state.get("query_profile") or {}
     raw = call_llm(
         system=prompt,
-        user=f"用户问题：{state['query']}\n\n给定资料：\n{materials or '（没有检索到任何资料）'}",
+        user=(
+            f"用户原始问题：{state['query']}\n"
+            f"规范化检索问题：{active_query}\n"
+            f"结构化要素：{json.dumps(profile, ensure_ascii=False)}\n\n"
+            f"给定资料：\n{materials or '（没有检索到任何资料）'}"
+        ),
         model=resolve_model(state["domain"], "judge"),
         thinking=False,          # 质检关思考，快
         temperature=0.0,         # 质检要稳定输出
@@ -234,6 +317,7 @@ def rewrite(state: dict) -> dict:
     user = (
         f"原始问题：{state['query']}\n"
         f"上一轮问法：{prev_query}\n"
+        f"结构化要素：{json.dumps(state.get('query_profile') or {}, ensure_ascii=False)}\n"
         f"上一轮不及格原因：{last_fail}\n\n"
         f"请据此改写一个切入角度不同的新问法："
     )
@@ -295,11 +379,14 @@ def generate_stream(state: dict) -> Iterator[str]:
     # vision 轮用转写后的自包含问法当"用户问题"：它包含图片内容描述，
     # 生成模型靠它才知道图里有什么（原话"这是什么鹅"没有任何图信息）。
     # 并明确告诉模型：图描述是真实所见，可作为判断依据（不然"只依据资料"会把图信息压掉）。
-    if state.get("vision_used") and state.get("active_query"):
+    if state.get("active_query"):
         user = (
-            f"用户问题（已含图片内容描述）：{state['active_query']}\n\n"
-            "（问题里的图片描述是模型对用户图片的真实所见，可作为判断依据）\n\n"
+            f"用户原始问题：{state['query']}\n"
+            f"规范化问题：{state['active_query']}\n"
+            f"结构化要素：{json.dumps(state.get('query_profile') or {}, ensure_ascii=False)}\n\n"
         )
+        if state.get("vision_used"):
+            user += "（规范化问题中的图片描述是模型对用户图片的真实所见，可作为判断依据）\n\n"
     else:
         user = f"用户问题：{state['query']}\n\n"
     if context:
@@ -352,7 +439,12 @@ def selfcheck(state: dict, answer: str) -> dict:
 
     raw = call_llm(
         system=cfg["prompts"]["selfcheck"],
-        user=f"用户问题：{state['query']}\n\n给定资料：\n{materials}\n\n待核查的回答：\n{answer}",
+        user=(
+            f"用户原始问题：{state['query']}\n"
+            f"规范化问题：{state.get('active_query') or state['query']}\n"
+            f"结构化要素：{json.dumps(state.get('query_profile') or {}, ensure_ascii=False)}\n\n"
+            f"给定资料：\n{materials}\n\n待核查的回答：\n{answer}"
+        ),
         model=resolve_model(state["domain"], "selfcheck"),
         thinking=False,       # 关思考，快
         temperature=0.0,      # 核查要稳定

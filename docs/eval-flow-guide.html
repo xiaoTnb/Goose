@@ -226,7 +226,7 @@
     <td>「答案里出现这些词才算答对」。<b>本项目最核心的设计</b>，也是最容易写错的地方。</td></tr>
 <tr><td><b>期望来源词</b><br><code>expect_source_keywords</code></td>
     <td>「召回块的<b>标题</b>里出现这些词才算检索对了」。判 Hit Rate@5 和 MRR 用它。</td></tr>
-<tr><td><b>history</b></td><td>只有多轮题有。是 <code>[{q, a}, ...]</code>，喂给指代消解当上下文。</td></tr>
+<tr><td><b>history</b></td><td>只有多轮题有。是 <code>[{q, a}, ...]</code>，喂给 Query 理解节点完成指代消解与要素补全。</td></tr>
 </table>
 
 <h3>2.2 指标侧（答辩被问最多的词）</h3>

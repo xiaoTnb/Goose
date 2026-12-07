@@ -24,6 +24,7 @@ from app.models.model_setting import NodeModelSetting
 
 # 节点 → (默认模型名)。rerank 在 yaml 里嵌在 retrieve.rerank 下，路径特殊处理。
 _DEFAULTS: dict[str, str] = {
+    "query_understand": "qwen-turbo",
     "judge": "qwen-turbo",
     "generate": "qwen-turbo",
     "selfcheck": "qwen-turbo",

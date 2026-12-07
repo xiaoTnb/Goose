@@ -20,7 +20,22 @@ retrieve:
     enable: true
     model: gte-rerank-v2
     candidates: 20   # 宽召回条数（送进重排的候选上限）
-  contextualize: true  # 有多轮历史时先做指代消解（"它怎么样"→完整问法）
+  # 领域知识图谱：与向量、BM25 并行召回，再统一做 RRF + rerank。
+  knowledge_graph:
+    enable: true
+    provider: neo4j     # 本地已启用 Neo4j；改回 networkx 可无服务运行
+    data_file: knowledge/goose_graph.yaml
+    max_hops: 2
+    max_hits: 8
+    community:
+      enable: true
+      seed: 42
+    # provider: neo4j 时启用；连接信息只从环境变量读取，不写入仓库。
+    neo4j:
+      uri_env: NEO4J_URI
+      user_env: NEO4J_USER
+      password_env: NEO4J_PASSWORD
+      database: neo4j
   # 联网搜索兜底（Tavily）：知识库检索为空且本轮无附件时，搜 web 补资料再答。
   # enable=false 可关；max_results=每次联网抓取的结果条数。
   web_search:
@@ -30,6 +45,11 @@ retrieve:
                      # 前端只能对着"正在联网搜索"干等 —— 上限由前端做倒计时展示。
   # jieba 领域词典：默认词典会把领域词切碎（'鹅瘟疫苗'→'鹅/瘟疫/苗'），BM25 就废了
   keywords: [小鹅瘟, 鹅瘟疫苗, 高免血清, 狮头鹅, 四川白鹅, 皖西白鹅, 太湖鹅, 雏鹅, 种鹅, 产蛋率, 孵化率, 反季节繁殖, 青贮饲料, 配合饲料, 曲霉菌病, 大肠杆菌病, 禽流感, 啄癖, 脱肛, 鹅舍]
+
+# Query 理解：统一完成多轮指代消解、意图识别和鹅病病例要素抽取。
+query_understand:
+  enable: true
+  model: qwen-turbo
 
 judge:
   relevance_threshold: 0.7
@@ -56,6 +76,19 @@ vision:
   model: qwen3.8-omni-flash  # qwen-vl-* 系全部免费额度耗尽(403)，omni 是实测原生端点可用的图像理解模型
 
 prompts:
+  query_understand: |-
+    你是鹅养殖与鹅疫病问答系统的 Query 理解 Agent。请结合用户原始问题、当前待理解问题
+    （可能已经包含图片或视频的客观描述）以及最近对话，输出一个 JSON 对象。
+    任务：
+    1. 补全“它、这个、上面说的”等指代和省略主语，生成脱离上下文也能理解的 active_query；
+    2. 识别用户意图 intent，可取 disease_diagnosis、prevention、treatment、testing、feeding、
+       breeding、management、policy 或 other；
+    3. 从用户明确提供的信息中提取病例要素，不得猜测病名、日龄、死亡率、免疫情况或检测结果；
+    4. risk_factors 只能整理用户已明确描述的风险条件，不得把模型推断当成事实；
+    5. 只有疫病诊断、检测或处置类问题才填写 missing_critical_fields，普通养殖问题保持空数组；
+    6. active_query 应自然、简洁并保留全部关键实体，适合向量、BM25和知识图谱检索。
+    严格输出以下结构，不要解释，不要Markdown代码块：
+    {"active_query":"自包含检索问题","query_profile":{"intent":"other","species":"鹅或用户明确物种","age":null,"symptoms":[],"mortality":null,"onset":null,"vaccination":[],"medication":[],"environment":[],"image_findings":[],"test_results":[],"risk_factors":[],"missing_critical_fields":[]}}
   judge: |-
     你是资料质检员。请判断给定资料能否真正回答用户的问题。
     评分标准：
@@ -75,18 +108,6 @@ prompts:
     - 换一个与"上一轮问法及上一次不及格原因"不同的切入角度，不要原样复述或相近改写。
     - 更具体、信息更完备，方便检索命中。
     只输出改写后的问题本身，不要任何解释、不要引号。
-  contextualize: |-
-    你是多轮对话理解助手。用户的新问题里可能有指代（"它/这个/那个/上面说的"）或省略。
-    请结合最近对话，把当前问题补全成一个不依赖上下文也能看懂的自包含问题。
-    要求：
-    - **重点处理"省略主语"**：像"温度具体怎么设？""要弄多大？""能赚钱不？"这种，
-      句子里一个指代词都没有，但它**缺了对象** —— 必须从最近对话里把对象补出来。
-      例：上文在聊机器孵化 → "温度具体怎么设？" 应补成 "机器孵化的温度怎么设置？"。
-      **不要因为句子里没有"它/这个"就认为它自包含。**
-    - 判别标准：补全后的问题**脱离对话单独看**，也要能明白问的是什么。
-    - 只有当前问题已经**明确写出了对象**（如"小鹅瘟怎么预防？"）时才原样输出。
-    - 只补全指代和省略，不改变用户想知道的东西，不自行引入新话题。
-    只输出补全后的问题本身，不要任何解释、不要引号。
   vision: |-
     你是图片理解助手。请把图片内容结合用户的文字说明，转写成一个完整、自包含的文字问题，
     用于后续的文字检索。要求：

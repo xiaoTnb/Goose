@@ -1,0 +1,174 @@
+version: 1
+description: 鹅养殖知识图谱首版，关系证据均来自 goose_knowledge.md
+
+entities:
+  - id: disease_gosling_plague
+    name: 小鹅瘟
+    type: disease
+    aliases: [雏鹅细小病毒病]
+  - id: pathogen_parvovirus
+    name: 细小病毒
+    type: pathogen
+    aliases: [鹅细小病毒]
+  - id: stage_under_10_days
+    name: 十日龄内雏鹅
+    type: susceptible_group
+    aliases: [10日龄内雏鹅, 幼龄雏鹅]
+  - id: prevention_breeder_vaccine
+    name: 种鹅开产前接种小鹅瘟疫苗
+    type: prevention
+    aliases: [种鹅免疫, 小鹅瘟疫苗]
+  - id: prevention_gosling_serum
+    name: 雏鹅一日龄注射小鹅瘟高免血清
+    type: prevention
+    aliases: [高免血清, 一日龄预防]
+
+  - id: disease_avian_influenza
+    name: 禽流感
+    type: disease
+    aliases: [高致病性禽流感, 流感]
+  - id: prevention_required_vaccine
+    name: 按规定免疫接种
+    type: prevention
+    aliases: [规范免疫]
+  - id: action_report_vet
+    name: 立即报告兽医部门
+    type: action
+    aliases: [报告兽医, 疫情报告]
+
+  - id: disease_paramyxovirus
+    name: 鹅副粘病毒病
+    type: disease
+    aliases: [鹅副黏病毒病, 副粘病毒病, 副黏病毒病]
+  - id: disease_colibacillosis
+    name: 大肠杆菌病
+    type: disease
+    aliases: [鹅大肠杆菌病]
+  - id: disease_serositis
+    name: 浆膜炎
+    type: disease
+    aliases: [鹅浆膜炎]
+  - id: prevention_immunization_program
+    name: 按免疫程序接种相应疫苗
+    type: prevention
+    aliases: [免疫程序]
+
+  - id: disease_coccidiosis
+    name: 球虫病
+    type: disease
+    aliases: [鹅球虫病]
+  - id: environment_damp
+    name: 潮湿环境
+    type: risk_factor
+    aliases: [潮湿, 垫料潮湿]
+  - id: prevention_dry_litter
+    name: 保持垫料干燥
+    type: prevention
+    aliases: [干燥垫料, 更换垫料]
+
+  - id: prevention_all_in_all_out
+    name: 全进全出
+    type: biosecurity
+    aliases: [全进全出制度]
+  - id: prevention_clean_disinfect
+    name: 空舍期彻底清洗消毒
+    type: biosecurity
+    aliases: [清洗消毒, 空舍消毒]
+  - id: prevention_vehicle_disinfect
+    name: 外来人员车辆严格消毒
+    type: biosecurity
+    aliases: [人员车辆消毒]
+  - id: action_safe_disposal
+    name: 病死鹅无害化处理
+    type: biosecurity
+    aliases: [无害化处理, 病死鹅处理]
+
+relations:
+  - source: disease_gosling_plague
+    type: caused_by
+    label: 病原
+    target: pathogen_parvovirus
+    evidence: 小鹅瘟是由细小病毒引起的传染病。
+    source_document: goose_knowledge.md
+  - source: disease_gosling_plague
+    type: affects
+    label: 高风险群体
+    target: stage_under_10_days
+    evidence: 十日龄内雏鹅发病死亡风险最高。
+    source_document: goose_knowledge.md
+  - source: disease_gosling_plague
+    type: prevented_by
+    label: 防控措施
+    target: prevention_breeder_vaccine
+    evidence: 防控关键是种鹅开产前接种小鹅瘟疫苗，使雏鹅获得母源抗体保护。
+    source_document: goose_knowledge.md
+  - source: disease_gosling_plague
+    type: prevented_by
+    label: 防控措施
+    target: prevention_gosling_serum
+    evidence: 雏鹅一日龄可注射小鹅瘟高免血清预防。
+    source_document: goose_knowledge.md
+
+  - source: disease_avian_influenza
+    type: prevented_by
+    label: 防控措施
+    target: prevention_required_vaccine
+    evidence: 禽流感须按规定免疫接种。
+    source_document: goose_knowledge.md
+  - source: disease_avian_influenza
+    type: suspected_action
+    label: 疑似病例处置
+    target: action_report_vet
+    evidence: 发现疑似病例应立即报告兽医部门。
+    source_document: goose_knowledge.md
+
+  - source: disease_paramyxovirus
+    type: prevented_by
+    label: 防控措施
+    target: prevention_immunization_program
+    evidence: 鹅副粘病毒病需按免疫程序接种相应疫苗。
+    source_document: goose_knowledge.md
+  - source: disease_colibacillosis
+    type: prevented_by
+    label: 防控措施
+    target: prevention_immunization_program
+    evidence: 大肠杆菌病需按免疫程序接种相应疫苗。
+    source_document: goose_knowledge.md
+  - source: disease_serositis
+    type: prevented_by
+    label: 防控措施
+    target: prevention_immunization_program
+    evidence: 浆膜炎需按免疫程序接种相应疫苗。
+    source_document: goose_knowledge.md
+
+  - source: disease_coccidiosis
+    type: associated_with
+    label: 高发环境
+    target: environment_damp
+    evidence: 球虫病多发于潮湿环境的雏鹅。
+    source_document: goose_knowledge.md
+  - source: disease_coccidiosis
+    type: prevented_by
+    label: 防控措施
+    target: prevention_dry_litter
+    evidence: 保持垫料干燥是预防球虫病的重要措施。
+    source_document: goose_knowledge.md
+
+  - source: prevention_all_in_all_out
+    type: followed_by
+    label: 配套措施
+    target: prevention_clean_disinfect
+    evidence: 日常防病应坚持全进全出，并在空舍期彻底清洗消毒。
+    source_document: goose_knowledge.md
+  - source: prevention_clean_disinfect
+    type: combined_with
+    label: 配套措施
+    target: prevention_vehicle_disinfect
+    evidence: 日常防病还需对外来人员车辆严格消毒。
+    source_document: goose_knowledge.md
+  - source: prevention_vehicle_disinfect
+    type: combined_with
+    label: 配套措施
+    target: action_safe_disposal
+    evidence: 病死鹅须无害化处理，严禁随意丢弃或出售。
+    source_document: goose_knowledge.md

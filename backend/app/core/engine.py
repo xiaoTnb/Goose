@@ -4,7 +4,7 @@
 手写 for 循环搭环。不 import fastapi、不硬编码领域词（阈值/提示词/model 全部从 domains 配置读）。
 
 开发循环（M3+ 升级版）：
-  [图片] → vision 转写 → [历史] → 指代消解
+  [图片] → vision 转写 → Query 理解（指代消解 + 结构化抽取）
   → retrieve（vector/hybrid）→ judge
       ├ 模糊问题 → clarify 反问，本轮结束（不硬答）
       ├ 未过 → rewrite →（改写后再 retrieve，最多 max_rewrites 次）
@@ -89,18 +89,17 @@ async def ask_stream(
     has_attachments = bool(state["attachments"])
 
     try:
-        # ============ 前置：多模态转写 + 多轮指代消解（按需触发） ============
-        # 这两个节点各含一次模型调用（VL / flash），耗时以秒计。以前它们不发任何事件，
+        # ============ 前置：多模态转写 + Query 理解 ============
+        # 这两个节点各含一次模型调用（VL / 文本模型），耗时以秒计。以前它们不发任何事件，
         # 前端那几秒只能挂着预置的"正在检索知识库"——面板与真实节点对不上的主因之一。
         if state["images"] or state["videos"]:
             label = "看视频" if state["videos"] else "看图"
             detail = "正在识别视频画面和声音" if state["videos"] else "正在识别图片内容"
             yield {"type": "stage", "name": "vision", "label": label, "detail": detail}
         state.update(nodes.vision_transcribe(state))    # 有图才走，一次 VL 调用
-        if state["history"] and cfg.get("retrieve", {}).get("contextualize", True):
-            yield {"type": "stage", "name": "contextualize", "label": "理解",
-                   "detail": "正在结合上文补全问题"}
-        state.update(nodes.contextualize(state))        # 有历史才走，一次 flash 调用
+        yield {"type": "stage", "name": "query_understand", "label": "理解",
+               "detail": "正在补全问题并提取领域要素"}
+        state.update(nodes.query_understand(state))     # 每轮执行；失败安全退回原检索问法
 
         # ============ 评审 → 改写 → 重试 环 ============
         for _ in range(max_rw + 1):            # 最多 3 次改写，最差 3+1 轮判
@@ -113,6 +112,7 @@ async def ask_stream(
                 "original_query": state["query"],
                 "hits": [{"title": h.get("title", ""), "source": h.get("source", ""), "score": h.get("score", 0.0)} for h in hits],
                 "vision": bool(state.get("vision_used")),
+                "query_profile": state.get("query_profile") or {},
                 "attachments_used": has_attachments,
             }
 
@@ -280,6 +280,7 @@ async def ask_stream(
             "answer": answer,
             "sources": nodes.build_sources(state),
             "selfcheck": selfcheck,
+            "query_profile": state.get("query_profile") or {},
             # 本轮答案为联网兜底（前端据此显式提示"来自网络、谨慎辨别"）
             "web_used": bool(state.get("web_used")),
             "saved": True,                      # 历史已存（真实持久化在 M5 外层做）

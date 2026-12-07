@@ -23,3 +23,12 @@ def load_domain(domain: str) -> dict:
         )
     with open(cfg_path, encoding="utf-8") as f:
         return yaml.safe_load(f)
+
+
+def resolve_domain_file(domain: str, relative_path: str) -> Path:
+    """解析领域目录内的数据文件，并阻止 ``..`` 越出该领域目录。"""
+    domain_dir = (_DOMAINS_DIR / domain).resolve()
+    target = (domain_dir / relative_path).resolve()
+    if target != domain_dir and domain_dir not in target.parents:
+        raise ValueError(f"领域文件路径越界：{relative_path}")
+    return target
